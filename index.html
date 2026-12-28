@@ -16,16 +16,27 @@
 <canvas id="lights" aria-hidden="true"></canvas>
 
 <main id="home" class="view">
-  <h1>The Travel Tree</h1>
-  <ul id="tree" aria-label="Ornaments on the tree"></ul>
-  <div id="caption" aria-live="polite">
-    <p id="trip"></p>
-    <p id="when"></p>
+  <div id="grove">
+    <canvas id="fir" aria-hidden="true"></canvas>
+    <canvas id="twinkle" aria-hidden="true"></canvas>
+    <ul id="tree" aria-label="Ornaments on the tree"></ul>
   </div>
+  <h1>The Travel Tree</h1>
   <p id="notice" role="status" hidden></p>
   <div class="foot">
     <button id="scanBtn" class="glass main" disabled>Loading…</button>
     <button id="ownerBtn" class="quiet">Owner settings</button>
+  </div>
+  <div id="focus" hidden>
+    <div id="heroes" aria-hidden="true"></div>
+    <button id="prev" class="glass" aria-label="Previous ornament"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M15 4l-8 8 8 8" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    <button id="next" class="glass" aria-label="Next ornament"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M9 4l8 8-8 8" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    <div id="says" aria-live="polite">
+      <p id="trip"></p>
+      <p id="when"></p>
+      <button id="openAlbum" class="glass main">Open the photos</button>
+      <button id="putBack" class="quiet">Back to the tree</button>
+    </div>
   </div>
 </main>
 
@@ -97,6 +108,7 @@
 <script src="outline.js"></script>
 <script src="show.js"></script>
 <script src="lights.js"></script>
+<script src="tree.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

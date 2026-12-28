@@ -11,12 +11,13 @@ const picsOf = it => it.album ||= Store.loadPics(it.pics).then(l => Promise.all(
 const use = list => { items = list.map(i => { const vec = i.vecs.map(Vision.unpack); return { ...i, vec, sure: Vision.cutoff(vec) }; });
   items.forEach(it => { it.art = it.mask ? Outline.fromSaved(safeImg(it.thumb), safeImg(it.mask)).catch(() => null) : Promise.resolve(null); }); };
 
-function show(id) {
+function show(id, still) {
   document.querySelectorAll('.view').forEach(v => v.hidden = v.id !== id);
   Lights.play(id !== 'scan'); // the camera gets the phone's full attention
   if (id === 'scan') $('scan').className = 'view';
   if (id !== 'scan') { stopCamera(); Show.end(); $('home').classList.remove('dive'); }
-  if (id === 'home') drawHome();
+  if (id === 'home' && !still) { Tree.reset(); drawHome(); }
+  Tree.play(id === 'home');
   if (id === 'owner') drawOwner();
   scrollTo(0, 0);
 }
@@ -24,59 +25,26 @@ document.querySelectorAll('[data-go]').forEach(b => b.onclick = () => show(b.dat
 
 /* Home */
 function drawHome() {
-  const b = $('scanBtn'), n = $('notice'), t = $('tree');
+  const b = $('scanBtn'), n = $('notice');
   b.disabled = !(ready && items.length);
   b.textContent = !ready && state !== 'error' ? 'Getting the camera ready…' : 'Scan an ornament';
-  n.hidden = true;
-  if (state === 'locked') { n.textContent = 'Scan the sign next to the tree to unlock it on this phone.'; n.hidden = false; }
-  if (state === 'new' || (state === 'ready' && !items.length)) { n.textContent = 'Open Owner settings to add it.'; n.hidden = false; }
-  if (state === 'error') { n.textContent = window.loadError; n.hidden = false; }
-  t.replaceChildren(...(items.length ? items.map((it, i) => {
-    const a = el('a', { href: safeUrl(it.url) || '#', rel: 'noreferrer' }, el('span', { className: 'string' }), glassBall(it));
-    it.art.then(c => { if (c && it.loop) hangShape(a, it, c); });
-    a.setAttribute('aria-label', 'Open photos from ' + it.name + (it.when ? ', ' + it.when : ''));
-    const li = el('li', {}, a);
-    li.style.setProperty('--drop', [34, 6, 58, 20][i % 4] + 'px'); li.style.setProperty('--beat', 5 + i % 3 + 's');
-    // A blurred ornament comes into focus first; the one in focus opens.
-    // Judge by what was in focus when the press began, since it can slide into focus mid-press.
-    let sharp = null;
-    a.onpointerdown = () => { sharp = li === inFocus; };
-    a.onclick = e => { const open = sharp ?? li === inFocus; sharp = null; if (!open) { e.preventDefault(); center(li); } };
-    a.onfocus = () => { if (li !== inFocus && a.matches(':focus-visible')) center(li); };
-    return li;
-  }) : [el('li', { className: 'only' }, el('span', { className: 'string' }), el('span', { className: 'ball empty' }))]));
-  if (state !== 'loading' && !items.length) { $('trip').textContent = state === 'locked' ? 'Locked' : 'The first trip goes here'; $('when').textContent = ''; Lights.tint(null); }
-  inFocus = null; focusNow();
-}
-const glassBall = it => { const b = el('span', { className: 'ball' }, thumb(it)); return b; };
-// Swap the glass ball for the ornament's own outline, hung from its highest point.
-function hangShape(a, it, canvas) {
-  const img = el('img', { className: 'shape', src: canvas.toDataURL(), alt: '', draggable: false }), k = Math.min(1.9, .98 / it.size);
-  a.querySelector('.ball').replaceWith(img); a.classList.add('real');
-  a.style.setProperty('--k', k.toFixed(3)); a.style.setProperty('--ty', it.top[1].toFixed(3)); a.style.setProperty('--tx', (it.top[0] - .5).toFixed(3)); a.style.setProperty('--by', (1 - it.cy - it.size / 2).toFixed(3)); a.style.setProperty('--cx', (.5 - it.cx).toFixed(3));
-  if (inFocus && inFocus.contains(a)) Lights.tint(canvas);
+  n.textContent = state === 'locked' ? 'Scan the sign next to the tree to unlock it on this phone.'
+    : state === 'new' || (state === 'ready' && !items.length) ? 'The first trip goes here. Open Owner settings to add it.'
+    : state === 'error' ? window.loadError : '';
+  n.hidden = !n.textContent;
+  return Tree.set(items);
 }
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
-const center = li => { const t = $('tree'); t.scrollTo({ left: li.offsetLeft - (t.clientWidth - li.offsetWidth) / 2, behavior: calm.matches ? 'auto' : 'smooth' }); };
-let inFocus = null, waiting = 0;
-function focusNow() {
-  waiting = 0;
-  const t = $('tree'), mid = t.scrollLeft + t.clientWidth / 2;
-  if (!items.length || !t.clientWidth) return;
-  let best = 0, near = 1e9;
-  [...t.children].forEach((li, i) => {
-    const d = Math.abs(li.offsetLeft + li.offsetWidth / 2 - mid) / li.offsetWidth;
-    li.style.setProperty('--d', Math.min(1, d).toFixed(2));
-    if (d < near) { near = d; best = i; }
-  });
-  const li = t.children[best];
-  if (li === inFocus) return;
-  inFocus = li;
-  $('trip').textContent = items[best].name; $('when').textContent = items[best].when || '';
-  const it = items[best]; it.art.then(c => { if (inFocus === li) Lights.tint(c || safeImg(it.thumb)); });
+$('openAlbum').onclick = e => { const it = Tree.find(e.currentTarget.dataset.id), url = it && safeUrl(it.url); if (url) { remember(it.id); location.assign(url); } };
+// Which ornament is in hand, so it can be hung back on its own branch when they return.
+const HAND = 'travel-tree:hand';
+const remember = id => { try { id ? sessionStorage.setItem(HAND, id) : sessionStorage.removeItem(HAND); } catch {} };
+const inHand = () => { try { return sessionStorage.getItem(HAND); } catch { return null; } };
+async function goHome(id) { // back to the tree; with an ornament in hand, it flies to its spot
+  const from = !$('scan').hidden; remember(null); Tree.reset(); show('home', true);
+  if (from && !calm.matches) { $('home').classList.add('land'); setTimeout(() => $('home').classList.remove('land'), 900); }
+  await drawHome(); const it = id && Tree.find(id); if (it) await Tree.land(it);
 }
-$('tree').addEventListener('scroll', () => { waiting ||= requestAnimationFrame(focusNow); }, { passive: true });
-addEventListener('resize', () => { if (!$('home').hidden) focusNow(); });
 
 /* Camera */
 async function startCamera(fly) {
@@ -165,8 +133,9 @@ async function look() {
     if (frames >= 6 && performance.now() - since > 6500) return unsure([...sums].sort((x, y) => y[1] - x[1]).slice(0, 3).map(x => x[0]));
   }
 }
+let heldId = null; // the ornament the scanner is holding
 async function found(it, frame, o) {
-  const me = ++run, url = safeUrl(it.url);
+  const me = ++run, url = safeUrl(it.url); heldId = it.id;
   // Best: the ornament as it looks right now. Next best: its saved cutout. Last: a round glass view.
   let art, shape = o;
   if (o.ok) art = Outline.cut(frame, o.mask);
@@ -183,7 +152,7 @@ async function found(it, frame, o) {
   const name = $('foundName'), box = $('found');
   name.replaceChildren(...[...it.name].map(ch => el('span', { textContent: ch }))); name.setAttribute('aria-label', it.name); $('foundWhen').textContent = it.when || '';
   box.hidden = false; box.className = ''; box.style.top = '36%'; box.style.transform = '';
-  let gone = false; const go = () => { if (gone || me !== run) return; gone = true; stopTracks(); if (url) location.assign(url); };
+  let gone = false; const go = () => { if (gone || me !== run) return; gone = true; stopTracks(); remember(it.id); if (url) location.assign(url); };
   $('notThis').hidden = false; $('notThis').onclick = e => { e.stopPropagation(); look(); };
   $('scan').onclick = e => { if (!box.hidden && !e.target.closest('button')) go(); };
   if (Show.calm) { box.className = 'on'; Show.end(); setTimeout(go, 1500); return; }
@@ -201,10 +170,10 @@ function unsure(list) {
     el('button', { className: 'quiet', textContent: 'None of these, scan again', onclick: look }));
 }
 $('scanBtn').onclick = scan;
-$('scanClose').onclick = () => { if ($('capture').hidden) return show('home'); const d = draft.load(); d ? openEdit(items.find(i => i.id === d.id) || editing, d) : editing ? openEdit(editing) : show('owner'); };
+$('scanClose').onclick = () => { if ($('capture').hidden) return goHome($('found').hidden ? null : heldId); const d = draft.load(); d ? openEdit(items.find(i => i.id === d.id) || editing, d) : editing ? openEdit(editing) : show('owner'); };
 // Coming back from an album: iPhones often freeze the camera, so go home cleanly.
-addEventListener('pageshow', e => { if (e.persisted) show('home'); });
-document.addEventListener('visibilitychange', () => { if (document.hidden && stream && $('capture').hidden) show('home'); });
+addEventListener('pageshow', e => { if (e.persisted) goHome(inHand()); });
+document.addEventListener('visibilitychange', () => { if (document.hidden && stream && $('capture').hidden) goHome(); });
 
 /* Owner */
 function drawOwner() {
@@ -385,10 +354,9 @@ $('editForm').onsubmit = async e => {
   const old = editing && editing.pics;
   try {
     if (picks) patch.pics = await Store.savePics(picks);
-    use(await Store.update(list => { const i = list.findIndex(x => x.id === id); i < 0 ? list.push(patch) : list[i] = { ...list[i], ...patch }; }));
+    use(await Store.update(list => { const i = list.findIndex(x => x.id === id); i < 0 ? list.push({ ...patch, spot: Tree.freeSpot(list) }) : list[i] = { ...list[i], ...patch }; }));
     if (picks && old) Store.dropPics(old);
-    state = 'ready'; draft.clear(); show('home');
-    const n = items.findIndex(i => i.id === id); if (n >= 0) center($('tree').children[n]);
+    state = 'ready'; draft.clear(); goHome(id); // hang it on the tree, for real
   } catch (x) { err.textContent = x.message; }
   b.disabled = false; b.textContent = 'Hang it on the tree';
 };
@@ -415,10 +383,11 @@ async function refresh() {
 }
 (async () => {
   Lights.start();
-  await refresh(); drawHome(); document.body.classList.add('clear'); // the fog on the glass lifts
+  await refresh(); const back = inHand(); if (back) goHome(back); else drawHome(); document.body.classList.add('clear'); // the fog on the glass lifts
   try { await Vision.init(); ready = true; Outline.start(); }
   catch { state = items.length ? state : 'error'; window.loadError = 'The scanner could not load. You can still tap an ornament.'; }
-  drawHome(); if (!$('owner').hidden) drawOwner();
+  const sb = $('scanBtn'); sb.disabled = !(ready && items.length); sb.textContent = 'Scan an ornament'; if (!ready) drawHome();
+  if (!$('owner').hidden) drawOwner();
   // Copying a link means leaving Safari, which may reload this page: pick up where they left off.
   const d = draft.load(); if (d && d.shots.length && ready && Store.canSave && state !== 'locked') openEdit(items.find(i => i.id === d.id) || null, d);
   if (!ready) { $('scanBtn').textContent = 'Scanner unavailable'; $('notice').textContent = 'The scanner could not load. You can still tap an ornament.'; $('notice').hidden = false; }
