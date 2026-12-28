@@ -38,8 +38,11 @@ function drawHome() {
     const li = el('li', {}, a);
     li.style.setProperty('--drop', [34, 6, 58, 20][i % 4] + 'px'); li.style.setProperty('--beat', 5 + i % 3 + 's');
     // A blurred ornament comes into focus first; the one in focus opens.
-    a.onclick = e => { if (li !== inFocus) { e.preventDefault(); center(li); } };
-    a.onfocus = () => { if (li !== inFocus) center(li); };
+    // Judge by what was in focus when the press began, since it can slide into focus mid-press.
+    let sharp = null;
+    a.onpointerdown = () => { sharp = li === inFocus; };
+    a.onclick = e => { const open = sharp ?? li === inFocus; sharp = null; if (!open) { e.preventDefault(); center(li); } };
+    a.onfocus = () => { if (li !== inFocus && a.matches(':focus-visible')) center(li); };
     return li;
   }) : [el('li', { className: 'only' }, el('span', { className: 'string' }), el('span', { className: 'ball empty' }))]));
   if (state !== 'loading' && !items.length) { $('trip').textContent = state === 'locked' ? 'Locked' : 'The first trip goes here'; $('when').textContent = ''; Lights.tint(null); }
