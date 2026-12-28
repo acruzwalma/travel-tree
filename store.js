@@ -109,9 +109,43 @@ const Store = (() => {
     if (!onGitHub) return ls.set(name, null);
     try { const f = (await (await gh('/contents/data')).json()).find(x => x.name === name + '.json'); if (f) await gh('/contents/data/' + f.name, { method: 'DELETE', body: JSON.stringify({ message: 'Remove favorites', sha: f.sha }) }); } catch {}
   }
+  /* Highlight reels: encrypted in pieces, so they upload and download with real progress */
+  const okReel = r => r && /^r-[\w-]{8,60}$/.test(r.id) && r.parts > 0 && r.parts < 40, PART = 5e6;
+  const partName = (r, i) => 'data/' + r.id + '-' + i + '.bin';
+  const toB64 = blob => new Promise((ok, no) => { const f = new FileReader(); f.onload = () => ok(f.result.slice(f.result.indexOf(',') + 1)); f.onerror = no; f.readAsDataURL(blob); });
+  async function saveReel(file, secs, tell) {
+    const r = { id: 'r-' + crypto.randomUUID(), parts: Math.ceil(file.size / PART), type: file.type === 'video/quicktime' ? 'video/mp4' : file.type || 'video/mp4', secs: Math.round(secs || 0) }, k = await aes();
+    for (let i = 0; i < r.parts; i++) {
+      tell(i / r.parts);
+      const iv = crypto.getRandomValues(new Uint8Array(12)), ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, k, await file.slice(i * PART, (i + 1) * PART).arrayBuffer());
+      const body = JSON.stringify({ message: 'Add reel ' + (i + 1) + '/' + r.parts, content: await toB64(new Blob([iv, ct])) });
+      for (let n = 0; ; n++) { try { await gh('/contents/' + partName(r, i), { method: 'PUT', body }); break; } catch (e) { if (n > 3 || (e.status && e.status !== 409 && e.status < 500)) throw e; await new Promise(f => setTimeout(f, 600 * (n + 1))); } }
+    }
+    tell(1); return r;
+  }
+  async function loadReel(r, tell) {
+    if (!okReel(r)) throw new Error('No reel');
+    const k = await aes(); let done = 0; const box = self.caches ? await caches.open('reels').catch(() => null) : null; // kept on the phone still encrypted
+    const parts = await Promise.all(Array.from({ length: r.parts }, async (_, i) => {
+      const url = partName(r, i); let res = box && await box.match(url), buf;
+      if (res) buf = await res.arrayBuffer();
+      else {
+        res = await fetch(url); if (!res.ok && ls.get('token')) res = await gh('/contents/' + url, {}, 'application/vnd.github.raw+json');
+        if (!res.ok) throw new Error('The reel isn’t ready yet. New ones take a few minutes to go live.');
+        buf = await res.arrayBuffer(); if (box) box.put(url, new Response(buf.slice(0))).catch(() => {});
+      }
+      const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: buf.slice(0, 12) }, k, buf.slice(12)); tell && tell(++done / r.parts); return pt;
+    }));
+    return URL.createObjectURL(new Blob(parts, { type: r.type === 'video/webm' ? r.type : 'video/mp4' }));
+  }
+  async function dropReel(r) {
+    if (!okReel(r) || !onGitHub) return;
+    try { const l = await (await gh('/contents/data')).json(); for (let i = 0; i < r.parts; i++) { const f = l.find(x => x.path === partName(r, i)); if (f) await gh('/contents/' + f.path, { method: 'DELETE', body: JSON.stringify({ message: 'Remove reel', sha: f.sha }) }); } } catch {}
+  }
   function makeKey() { if (!key) { key = toUrl(b64(crypto.getRandomValues(new Uint8Array(16)))); ls.set('key', key); pin(); } }
   return {
-    onGitHub, repo, load, update, loadPics, dropPics,
+    onGitHub, repo, load, update, loadPics, dropPics, loadReel, dropReel,
+    async saveReel(f, s, tell) { makeKey(); return saveReel(f, s, tell); },
     async savePics(p) { makeKey(); return savePics(p); },
     get linkSeen() { return !!ls.get('linkSeen'); }, set linkSeen(v) { ls.set('linkSeen', v ? '1' : null); },
     get canSave() { return !onGitHub || !!ls.get('token'); },

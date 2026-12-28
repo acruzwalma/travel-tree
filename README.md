@@ -6,6 +6,7 @@ Point your phone at a Christmas ornament and it opens the photo album from that 
 - `outline.js`, `outline-worker.js`: tracing the ornament's shape.
 - `vision.js`: recognition, done on the phone. `store.js`: saving.
 - `model/features.onnx`: MobileNetV2 (ONNX Model Zoo, Apache 2.0) with its classifier removed. `model/outline.onnx`: U²-Netp (Apache 2.0). `vendor/`: ONNX Runtime Web (MIT), qrcode-generator (MIT). `fonts/`: Gloock and Figtree (SIL OFL).
+- A trip can have a highlight reel. It plays right after the scan, inside a frame of lights. Reels are stored as encrypted `data/r-*.bin` pieces.
 - Trips saved without an ornament hang as luggage tags (`tagged` in `app.js`) and cannot be scanned until one is added.
 - `data/`: trip names, ornament pictures, album links and favorite photos, all encrypted. The key is only in the guest link. If every copy of that link is lost, the ornaments have to be added again.
 

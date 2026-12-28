@@ -9,9 +9,9 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; media-src 'self' blob: mediastream:; connect-src 'self' https://api.github.com; base-uri 'none'; form-action 'none'">
 <meta name="apple-mobile-web-app-title" content="We Were Here">
 <meta name="theme-color" content="#07140f">
-<link rel="icon" type="image/png" href="favicon.png?v=6">
-<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png?v=6">
-<link rel="stylesheet" href="style.css?v=6">
+<link rel="icon" type="image/png" href="favicon.png?v=7">
+<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png?v=7">
+<link rel="stylesheet" href="style.css?v=7">
 </head>
 <body>
 
@@ -36,6 +36,7 @@
     <div id="says" aria-live="polite">
       <p id="trip"></p>
       <p id="when"></p>
+      <button id="playReel" class="glass main" hidden>Play the reel</button>
       <button id="openAlbum" class="glass main">Open the photos</button>
       <button id="addOrn" class="second" hidden>Add its ornament</button>
       <button id="putBack" class="quiet">Back to the tree</button>
@@ -47,10 +48,17 @@
   <video id="video" playsinline muted autoplay></video>
   <div id="frost" aria-hidden="true"></div>
   <div id="ring" aria-hidden="true"></div>
+  <video id="reel" playsinline preload="auto"></video>
   <canvas id="fx" aria-hidden="true"></canvas>
   <div id="found" role="status" hidden><p id="foundName"></p><p id="foundWhen"></p></div>
   <button id="notThis" class="quiet" hidden>Not this one</button>
   <div class="bar"><button id="scanClose" class="glass">Close</button><button id="torch" class="glass" hidden>Light</button></div>
+  <span id="paused" aria-hidden="true" hidden></span>
+  <div id="reelBar" hidden><button id="sound" class="glass" hidden>Tap for sound</button><button id="skipReel" class="glass">See the photos</button></div>
+  <div id="reelEnd" hidden>
+    <p id="endName"></p><p id="endSays"></p>
+    <div><button id="seePhotos" class="glass main">See all the photos</button><button id="again" class="second">Watch again</button><button id="reelHome" class="quiet">Back to the tree</button></div>
+  </div>
   <p id="hint" role="status">Look at one ornament</p>
   <div id="capture" hidden>
     <button id="shutter" aria-label="Take this photo anyway" hidden></button>
@@ -83,6 +91,11 @@
     <button type="button" id="pickBtn" class="second">Pick 5 favorite photos</button>
     <input id="fPics" type="file" accept="image/*" multiple hidden>
     <p id="pickSays" class="help" role="status"></p>
+    <label for="reelBtn">Highlight reel</label>
+    <button type="button" id="reelBtn" class="second">Choose the video</button>
+    <input id="fReel" type="file" accept="video/*" hidden>
+    <p id="reelSays" class="help" role="status"></p>
+    <button type="button" id="reelDrop" class="quiet" hidden>Remove the reel</button>
     <label for="fName">Trip</label>
     <input id="fName" maxlength="60" placeholder="Lake Como">
     <label for="fWhen">When</label>
@@ -110,12 +123,12 @@
 
 <script src="vendor/ort.wasm.min.js"></script>
 <script src="vendor/qrcode.js"></script>
-<script src="store.js?v=6"></script>
-<script src="vision.js?v=6"></script>
-<script src="outline.js?v=6"></script>
-<script src="show.js?v=6"></script>
-<script src="lights.js?v=6"></script>
-<script src="tree.js?v=6"></script>
-<script src="app.js?v=6"></script>
+<script src="store.js?v=7"></script>
+<script src="vision.js?v=7"></script>
+<script src="outline.js?v=7"></script>
+<script src="show.js?v=7"></script>
+<script src="lights.js?v=7"></script>
+<script src="tree.js?v=7"></script>
+<script src="app.js?v=7"></script>
 </body>
 </html>

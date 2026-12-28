@@ -36,7 +36,7 @@ function show(id, still) {
   document.querySelectorAll('.view').forEach(v => v.hidden = v.id !== id);
   Lights.play(id !== 'scan'); // the camera gets the phone's full attention
   if (id === 'scan') $('scan').className = 'view';
-  if (id !== 'scan') { stopCamera(); Show.end(); $('home').classList.remove('dive'); }
+  if (id !== 'scan') { quiet(); $('scan').onclick = null; stopCamera(); Show.end(); $('home').classList.remove('dive'); }
   if (id === 'home' && !still) { Tree.reset(); drawHome(); }
   Tree.play(id === 'home');
   if (id === 'owner') drawOwner();
@@ -127,7 +127,7 @@ async function scan() {
 async function look() {
   const me = ++run;
   let hits = 0, last = null, since = performance.now(), sums = new Map(), frames = 0, tries = 0, off = 0, traced = 0;
-  $('sheet').hidden = $('found').hidden = true; $('scan').className = 'view'; $('hint').textContent = 'Center one ornament';
+  $('sheet').hidden = $('found').hidden = $('reelEnd').hidden = $('reelBar').hidden = true; $('scan').className = 'view'; $('hint').textContent = 'Center one ornament';
   Show.begin(); if (!stream && !await openCamera().then(showVideo, noCamera)) return;
   while (me === run) {
     await new Promise(r => setTimeout(r, 150));
@@ -140,6 +140,7 @@ async function look() {
     // Strong match counts double; a slightly weak match still counts if nothing else is close.
     const step = a.score > a.it.sure && gap > Vision.GAP ? 2 : b && a.score > a.it.sure - .03 && gap > .25 ? 1 : 0;
     if (step) { hits = last === a.it ? hits + step : step; last = a.it; } else hits = 0;
+    if (hits >= 2 && a.it.reel) reelOf(a.it).catch(() => {}); // start fetching early
     Show.light(hits ? Math.min(1, .5 + hits / 12) : Math.max(0, Math.min(1, (a.score - maybe) / .14)) * .5);
     // While it's promising, trace the edge now and then so the string can close in on it.
     if (close && !Outline.busy && performance.now() - traced > 350) {
@@ -177,6 +178,7 @@ async function found(it, frame, o) {
   const name = $('foundName'), box = $('found');
   name.replaceChildren(...[...it.name].map(ch => el('span', { textContent: ch }))); name.setAttribute('aria-label', it.name); $('foundWhen').textContent = it.when || '';
   box.hidden = false; box.className = ''; box.style.top = '36%'; box.style.transform = '';
+  if (it.reel) { requestAnimationFrame(() => { box.className = 'on'; }); setTimeout(() => { if (me === run) stopTracks(); }, 1300); return playReel(it, { art, shape, box: Show.ring, pics, me }); }
   let gone = false; const go = () => { if (gone || me !== run) return; gone = true; stopTracks(); remember(it.id); if (!url) return; location.assign(url);
     // From the Home Screen the album can open on top of the app; have the tree ready underneath.
     setTimeout(() => { if (me === run && inHand() === it.id && !$('scan').hidden) goHome(it.id); }, 2500); };
@@ -188,6 +190,48 @@ async function found(it, frame, o) {
   Show.open({ art, loop: shape.loop, cx: shape.cx, cy: shape.cy, size: shape.size, top: shape.top, box: Show.ring, pics, go,
     words: w => { box.style.top = w.y + 'px'; box.style.transform = 'scale(' + w.scale + ')'; if (w.dark) { box.classList.add('dark'); $('notThis').hidden = true; } } });
 }
+const ROUND = Array.from({ length: 34 }, (_, i) => { const t = i / 34 * Math.PI * 2 - Math.PI / 2; return [.5 + Math.cos(t) * .5, .5 + Math.sin(t) * .5]; });
+/* The reel. iPhones only allow sound on a player that a tap has already started,
+   so the tap on Scan or Play starts a silent blink on this same player. */
+const film = $('reel');
+function unlock() { if (!items.some(i => i.reel)) return; film.muted = false; film.src = 'hush.mp4'; film.play().catch(() => {}); }
+const reelOf = it => it.film ||= (it.got = 0, Store.loadReel(it.reel, p => { it.got = p; }).catch(e => { it.film = null; throw e; }));
+function playReel(it, { art, shape, box, pics, me, lifted }) {
+  const stage = $('scan'), end = $('reelEnd'), url = safeUrl(it.url); let src = null, framed = false, failed = null, over = false;
+  heldId = it.id; end.hidden = true; $('reelBar').hidden = true; film.classList.remove('on');
+  $('notThis').hidden = !!lifted; $('notThis').onclick = e => { e.stopPropagation(); quiet(); look(); };
+  const photos = () => { quiet(); remember(it.id); if (!url) return; location.assign(url); setTimeout(() => { if (me === run && inHand() === it.id && !stage.hidden) goHome(it.id); }, 2500); };
+  const roll = async () => {
+    if (me !== run || !src || !framed || over) return;
+    film.src = src; film.muted = false; film.currentTime = 0;
+    try { await film.play(); } catch { film.muted = true; try { await film.play(); } catch (e) { return stuck(e); } }
+    if (me !== run) return; Show.roll(true); film.classList.add('on'); $('found').hidden = $('notThis').hidden = true; $('reelBar').hidden = false; $('sound').hidden = !film.muted;
+  };
+  const finale = () => { if (me !== run || over) return; over = true; film.pause(); film.classList.remove('on'); $('reelBar').hidden = true; Show.finale(); $('endName').textContent = it.name; $('endSays').textContent = failed || it.when || ''; $('again').hidden = !!failed; $('seePhotos').hidden = !url; end.hidden = false; $('found').hidden = $('notThis').hidden = true; };
+  const stuck = e => { failed = (e && e.message) || 'The reel couldn’t play here.'; if (framed) finale(); };
+  reelOf(it).then(u => { src = u; roll(); }, stuck);
+  film.onended = () => { if (film.src === src) finale(); }; film.onerror = () => { if (film.src === src) stuck(new Error('This phone can’t play that video.')); };
+  $('sound').onclick = e => { e.stopPropagation(); film.muted = false; $('sound').hidden = true; };
+  $('skipReel').onclick = e => { e.stopPropagation(); url ? photos() : finale(); };
+  $('seePhotos').onclick = photos; $('again').onclick = () => { over = false; end.hidden = true; Show.roll(false); film.currentTime = 0; framed = true; roll(); }; $('reelHome').onclick = () => goHome(it.id);
+  stage.onclick = e => { if (me !== run || e.target.closest('button') || over || !film.classList.contains('on')) return; film.paused ? film.play().catch(() => {}) : film.pause(); $('paused').hidden = !film.paused; };
+  film.onplay = () => { $('paused').hidden = true; };
+  if (Show.calm) { Show.end(); framed = true; roll(); if (failed) finale(); return; }
+  Show.open({ film: true, art, loop: shape.loop || ROUND, cx: shape.cx, cy: shape.cy, size: shape.size, top: shape.top, box, pics, lifted,
+    level: () => film.classList.contains('on') && film.duration ? film.currentTime / film.duration : it.got || 0,
+    ready: () => { framed = true; if (failed) finale(); else roll(); },
+    words: w => { const b = $('found'); b.style.top = w.y + 'px'; b.style.transform = ''; } });
+}
+function quiet() { film.pause(); film.onended = film.onerror = null; film.classList.remove('on'); film.removeAttribute('src'); film.load(); $('reelEnd').hidden = $('reelBar').hidden = $('paused').hidden = true; }
+// Playing a reel straight from the tree: same stage, no camera.
+async function playFromTree(it) {
+  unlock(); const art = await it.art, pics = await Promise.race([picsOf(it), new Promise(r => setTimeout(r, 500, []))]);
+  remember(null); show('scan'); $('scan').className = 'view melted bare'; Lights.play(true); Show.begin(); const me = ++run;
+  $('hint').textContent = ''; $('sheet').hidden = $('found').hidden = $('capture').hidden = true; Show.colors((Lights.tint(it.canvas || art) || []).slice(0, 3));
+  const c = art || await Outline.image(safeImg(it.thumb)), size = it.size || .94, w = Math.min(innerWidth * .74, innerHeight * .4) / size, cx = it.cx ?? .5, cy = it.cy ?? .5;
+  playReel(it, { art: c, shape: { cx, cy, size, top: it.top || [.5, .03], loop: it.loop }, box: [innerWidth / 2 - cx * w, innerHeight * .36 - cy * w, w], pics, me, lifted: true });
+}
+$('playReel').onclick = () => { const it = items.find(i => i.id === $('openAlbum').dataset.id); if (it && it.reel) playFromTree(it); };
 // The camera can rest once the picture has faded. A fresh scan starts it again.
 function stopTracks() { if (stream) stream.getTracks().forEach(t => t.stop()); stream = null; }
 function unsure(list) {
@@ -196,11 +240,11 @@ function unsure(list) {
     ...list.map(it => el('a', { className: 'guess', href: safeUrl(it.url) || '#' }, thumb(it), el('span', { textContent: it.name }))),
     el('button', { className: 'quiet', textContent: 'None of these, scan again', onclick: look }));
 }
-$('scanBtn').onclick = scan;
-$('scanClose').onclick = () => { if ($('capture').hidden) return goHome($('found').hidden ? null : heldId); const d = draft.load(); d ? openEdit(items.find(i => i.id === d.id) || editing, d) : editing ? openEdit(editing) : show('owner'); };
+$('scanBtn').onclick = () => { unlock(); scan(); };
+$('scanClose').onclick = () => { if ($('capture').hidden) return goHome($('found').hidden && $('reelBar').hidden && $('reelEnd').hidden ? null : heldId); const d = draft.load(); d ? openEdit(items.find(i => i.id === d.id) || editing, d) : editing ? openEdit(editing) : show('owner'); };
 // Coming back from an album: iPhones often freeze the camera, so go home cleanly.
 addEventListener('pageshow', e => { if (e.persisted && (inHand() || !$('scan').hidden)) goHome(inHand()); });
-document.addEventListener('visibilitychange', () => { if (document.hidden && stream && $('capture').hidden) goHome(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden && film.classList.contains('on')) { film.pause(); $('paused').hidden = false; } else if (document.hidden && stream && $('capture').hidden) goHome(); });
 
 /* Owner */
 function drawOwner() {
@@ -255,7 +299,7 @@ function openEdit(it, d) {
   $('editTitle').textContent = it ? it.name : shots.length ? 'Now the album' : 'New trip'; $('editSaid').textContent = ''; $('saveMore').hidden = !!it || shots.length > 0;
   $('fName').value = from.name || ''; $('fWhen').value = from.when || ''; $('fUrl').value = from.url || '';
   $('deleteBtn').hidden = !it; $('deleteBtn').textContent = 'Remove this ornament'; delete $('deleteBtn').dataset.sure; $('editErr').textContent = '';
-  drawShots(); drawPicks(); checkLink(); show('edit');
+  reel = null; drawReel(); drawShots(); drawPicks(); checkLink(); show('edit');
 }
 const hasDraft = d => !!d && !!((d.shots && d.shots.length) || d.name || d.url || (d.pics && d.pics.length));
 function newTrip() { draft.clear(); openEdit(null); }
@@ -331,7 +375,23 @@ async function capture() {
   $('scan').className = 'view melted keep';
   setTimeout(() => { if ($('scan').hidden) return; const d = { shots, shape, pics: picks, name: $('fName').value, when: $('fWhen').value, url: $('fUrl').value }; openEdit(editing, d); draft.save(); }, 1000);
 }
-let force = false, shape = null, picks = null; // picks: null = leave the saved favorites alone
+let force = false, shape = null, picks = null, reel = null; // reel: null = leave it, false = remove, {file} = new
+let reelSecs = 0;
+function drawReel() {
+  const now = reel ? reel.file.name : reel === false ? null : editing && editing.reel ? 'A ' + clock(editing.reel.secs) + ' reel is saved.' : null;
+  $('reelBtn').textContent = now ? 'Choose a different video' : 'Choose the video'; $('reelDrop').hidden = !now;
+  $('reelSays').textContent = reel ? reel.file.name + ', ' + (reel.secs ? clock(reel.secs) + ', ' : '') + Math.max(1, Math.round(reel.file.size / 1e6)) + ' MB. It plays first, before the photos.' : now || 'It plays first when the ornament is scanned. You can add it any time.';
+}
+const clock = s => Math.floor(s / 60) + ':' + String(Math.round(s % 60)).padStart(2, '0');
+$('reelBtn').onclick = () => $('fReel').click();
+$('reelDrop').onclick = () => { reel = reel ? null : false; drawReel(); };
+$('fReel').onchange = e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  if (f.size > 90e6) { $('reelSays').textContent = 'That video is ' + Math.round(f.size / 1e6) + ' MB. Keep it under 90 MB so guests aren’t left waiting.'; return; }
+  const v = el('video', { preload: 'metadata', muted: true, playsInline: true }), u = URL.createObjectURL(f), done = secs => { URL.revokeObjectURL(u); reel = { file: f, secs }; drawReel(); };
+  v.onloadedmetadata = () => done(v.duration); v.onerror = () => { URL.revokeObjectURL(u); $('reelSays').textContent = 'This video can’t play in the browser. Export it as an MP4 (H.264) and try again.'; }; v.src = u;
+};
+// // picks: null = leave the saved favorites alone
 const r3 = v => Math.round(v * 1000) / 1000;
 function shapeOf({ c, o }) {
   const t = el('canvas', { width: 320, height: 320 }); t.getContext('2d').drawImage(c, 0, 0, 320, 320);
@@ -396,11 +456,14 @@ $('editForm').onsubmit = async e => {
   $('editSaid').textContent = ''; const more = e.submitter === $('saveMore'), b = $('saveBtn'); b.disabled = $('saveMore').disabled = true; b.textContent = 'Hanging it on the tree…';
   const id = editing ? editing.id : crypto.randomUUID();
   const patch = { id, name, when: $('fWhen').value.trim(), url, ...(shots.length && { mask: null, loop: null, thumb: shots[0].thumb, ...shape, vecs: shots.flatMap(s => s.vecs) }) };
-  const old = editing && editing.pics;
+  const old = editing && editing.pics, oldReel = editing && editing.reel;
   try {
     if (picks) patch.pics = await Store.savePics(picks);
+    if (reel) patch.reel = await Store.saveReel(reel.file, reel.secs, p => { b.textContent = 'Uploading the reel, ' + Math.round(p * 100) + '%'; }); else if (reel === false) patch.reel = null;
+    b.textContent = 'Hanging it on the tree…';
     use(await Store.update(list => { const i = list.findIndex(x => x.id === id); i < 0 ? list.push({ vecs: [], ...patch, spot: Tree.freeSpot(list) }) : list[i] = { ...list[i], ...patch }; }));
     if (picks && old) Store.dropPics(old);
+    if (reel !== null && oldReel) Store.dropReel(oldReel);
     state = 'ready'; const first = !editing && !Store.linkSeen; draft.clear();
     if (more) { openEdit(null); $('editSaid').textContent = name + ' is on the tree. Next trip:'; } else
     goHome(id).then(() => { if (first && !$('home').hidden && !Tree.out) openSign(true); }); // hang it on the tree, for real
@@ -410,8 +473,8 @@ $('editForm').onsubmit = async e => {
 $('deleteBtn').onclick = async e => {
   if (!e.target.dataset.sure) { e.target.dataset.sure = 1; e.target.textContent = 'Tap again to remove it. The album itself stays.'; return; }
   delete e.target.dataset.sure;
-  const id = editing.id, old = editing.pics;
-  try { use(await Store.update(l => { const i = l.findIndex(x => x.id === id); if (i >= 0) l.splice(i, 1); })); Store.dropPics(old); show('owner'); } catch (x) { $('editErr').textContent = x.message; }
+  const id = editing.id, old = editing.pics, oldReel = editing.reel;
+  try { use(await Store.update(l => { const i = l.findIndex(x => x.id === id); if (i >= 0) l.splice(i, 1); })); Store.dropPics(old); Store.dropReel(oldReel); show('owner'); } catch (x) { $('editErr').textContent = x.message; }
 };
 
 /* Guest sign */
