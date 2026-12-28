@@ -195,7 +195,7 @@ function drawOwner() {
       try { connect(await navigator.clipboard.readText()); } catch { inp.focus(); err.textContent = 'Press and hold in the box, then tap Paste.'; }
     } });
     inp.oninput = () => { if (/(github_pat_|ghp_)\w{20,}/.test(inp.value)) connect(inp.value); };
-    const [owner, name] = Store.repo.split('/'), q = new URLSearchParams({ name: 'Travel Tree', description: 'Lets our phones add ornaments', target_name: owner, expires_in: '366', contents: 'write' });
+    const [owner, name] = Store.repo.split('/'), q = new URLSearchParams({ name: 'We Were Here', description: 'Lets our phones add ornaments', target_name: owner, expires_in: '366', contents: 'write' });
     return box.replaceChildren(
       el('p', { textContent: 'This phone needs a save key once. Guests never do.' }),
       el('h2', { textContent: 'Get the key' }),
@@ -388,7 +388,7 @@ function openSign(first) {
   $('qr').innerHTML = q.createSvgTag({ cellSize: 6, margin: 12, scalable: true });
   $('copyLink').textContent = 'Copy the guest link'; show('sign');
 }
-$('shareLink').onclick = () => navigator.share({ title: 'The Travel Tree', url: Store.guestLink }).catch(() => {});
+$('shareLink').onclick = () => navigator.share({ title: 'We Were Here', url: Store.guestLink }).catch(() => {});
 $('printBtn').onclick = () => print();
 $('copyLink').onclick = async () => { try { await navigator.clipboard.writeText(Store.guestLink); $('copyLink').textContent = 'Copied'; } catch { $('copyLink').textContent = 'Could not copy'; } };
 

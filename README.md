@@ -1,4 +1,4 @@
-# The Travel Tree
+# We Were Here
 
 Point your phone at a Christmas ornament and it opens the photo album from that trip.
 
