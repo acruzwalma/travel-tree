@@ -113,6 +113,7 @@ const Store = (() => {
   return {
     onGitHub, repo, load, update, loadPics, dropPics,
     async savePics(p) { makeKey(); return savePics(p); },
+    get linkSeen() { return !!ls.get('linkSeen'); }, set linkSeen(v) { ls.set('linkSeen', v ? '1' : null); },
     get canSave() { return !onGitHub || !!ls.get('token'); },
     async connect(token) {
       const old = ls.get('token'); ls.set('token', token);

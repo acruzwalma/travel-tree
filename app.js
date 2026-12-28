@@ -8,8 +8,29 @@ const safeUrl = u => { try { const x = new URL(u); return x.protocol === 'https:
 const safeImg = s => /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(s || '') ? s : 'icon-512.png';
 const thumb = it => el('img', { src: safeImg(it.thumb), alt: '', draggable: false });
 const picsOf = it => it.album ||= Store.loadPics(it.pics).then(l => Promise.all(l.slice(0, 5).map(p => Outline.image(safeImg(p))))).catch(() => []);
-const use = list => { items = list.map(i => { const vec = i.vecs.map(Vision.unpack); return { ...i, vec, sure: Vision.cutoff(vec) }; });
-  items.forEach(it => { it.art = it.mask ? Outline.fromSaved(safeImg(it.thumb), safeImg(it.mask)).catch(() => null) : Promise.resolve(null); }); };
+// A trip whose ornament isn't here yet hangs as a luggage tag with its name on it.
+const TAGS = [['#c8322b', '#fbf6ea'], ['#f1dfb8', '#4a2a12'], ['#1f6d78', '#fbf6ea'], ['#e9a13b', '#3a1d08'], ['#7b3a86', '#fbf6ea']];
+function tagged(it) {
+  const c = el('canvas', { width: 480, height: 480 }), g = c.getContext('2d'), [bg, ink] = TAGS[(it.spot || 0) % TAGS.length], L = 105, R = 375, T = 34, B = 446;
+  const body = k => { g.beginPath(); g.moveTo(L + 78, T + k); g.lineTo(R - 78, T + k); g.lineTo(R - k, T + 84); g.lineTo(R - k, B - 20); g.quadraticCurveTo(R - k, B - k, R - 22, B - k); g.lineTo(L + 22, B - k); g.quadraticCurveTo(L + k, B - k, L + k, B - 20); g.lineTo(L + k, T + 84); g.closePath(); };
+  g.fillStyle = bg; body(0); g.fill();
+  const sh = g.createLinearGradient(L, T, R, B); sh.addColorStop(0, 'rgba(255,255,255,.28)'); sh.addColorStop(.5, 'rgba(255,255,255,0)'); sh.addColorStop(1, 'rgba(0,0,0,.25)'); g.fillStyle = sh; body(0); g.fill();
+  g.strokeStyle = ink; g.globalAlpha = .5; g.lineWidth = 3; g.setLineDash([11, 8]); body(14); g.stroke(); g.setLineDash([]); g.globalAlpha = 1;
+  g.fillStyle = '#e2b35c'; g.beginPath(); g.arc(240, 86, 25, 0, 7); g.fill(); g.globalCompositeOperation = 'destination-out'; g.beginPath(); g.arc(240, 86, 12, 0, 7); g.fill(); g.globalCompositeOperation = 'source-over';
+  // the name, as large as it fits
+  g.fillStyle = ink; g.textAlign = 'center'; g.textBaseline = 'middle'; let px = 84, lines;
+  for (; px > 24; px -= 4) {
+    g.font = px + 'px Gloock, Georgia, serif'; lines = []; for (const w of it.name.split(/\s+/)) { const j = lines.length ? lines[lines.length - 1] + ' ' + w : w; if (lines.length && g.measureText(j).width <= 218) lines[lines.length - 1] = j; else lines.push(w); }
+    if (lines.length * px * 1.08 <= 230 && lines.every(l => g.measureText(l).width <= 222)) break;
+  }
+  lines.forEach((l, i) => g.fillText(l, 240, 262 + (i - (lines.length - 1) / 2) * px * 1.08, 226));
+  if (it.when) { g.globalAlpha = .8; g.font = '600 25px Figtree, sans-serif'; g.fillText(it.when, 240, 408, 210); }
+  const t = el('canvas', { width: 200, height: 200 }), h = t.getContext('2d'); h.fillStyle = '#12362a'; h.fillRect(0, 0, 200, 200); h.drawImage(c, 0, 0, 200, 200);
+  return { ...it, tag: c, thumb: t.toDataURL('image/jpeg', .85), cx: .5, cy: .5, size: .86, top: [.5, .1], loop: null };
+}
+const scannable = () => items.filter(i => i.vec.length);
+const use = list => { items = list.map(i => { const vec = (i.vecs || []).map(Vision.unpack); if (!vec.length) return tagged({ ...i, vec, sure: 9 }); return { ...i, vec, sure: Vision.cutoff(vec) }; });
+  items.forEach(it => { it.art = it.tag ? Promise.resolve(it.tag) : it.mask ? Outline.fromSaved(safeImg(it.thumb), safeImg(it.mask)).catch(() => null) : Promise.resolve(null); }); };
 
 function show(id, still) {
   document.querySelectorAll('.view').forEach(v => v.hidden = v.id !== id);
@@ -24,10 +45,13 @@ function show(id, still) {
 document.querySelectorAll('[data-go]').forEach(b => b.onclick = () => show(b.dataset.go));
 
 /* Home */
+function scanLabel() {
+  const b = $('scanBtn'); b.disabled = !(ready && scannable().length);
+  b.textContent = !ready && state !== 'error' ? 'Getting the camera ready…' : items.length && !scannable().length ? 'No ornaments to scan yet' : 'Scan an ornament';
+}
 function drawHome() {
-  const b = $('scanBtn'), n = $('notice');
-  b.disabled = !(ready && items.length);
-  b.textContent = !ready && state !== 'error' ? 'Getting the camera ready…' : 'Scan an ornament';
+  const n = $('notice');
+  scanLabel();
   n.textContent = state === 'locked' ? 'Scan the sign next to the tree to unlock it on this phone.'
     : state === 'new' || (state === 'ready' && !items.length) ? 'The first trip goes here. Open Owner settings to add it.'
     : state === 'error' ? window.loadError : '';
@@ -35,6 +59,7 @@ function drawHome() {
   return Tree.set(items);
 }
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
+$('addOrn').onclick = e => { const it = Tree.find($('openAlbum').dataset.id); if (it) addOrnamentTo(items.find(i => i.id === it.id)); };
 $('openAlbum').onclick = e => { const it = Tree.find(e.currentTarget.dataset.id), url = it && safeUrl(it.url); if (url) { remember(it.id); location.assign(url); } };
 // Which ornament is in hand, so it can be hung back on its own branch when they return.
 const HAND = 'travel-tree:hand';
@@ -107,7 +132,7 @@ async function look() {
   while (me === run) {
     await new Promise(r => setTimeout(r, 150));
     if (me !== run || document.hidden || !$('video').videoWidth) continue;
-    let r; const sq = ringSquare(); try { r = Vision.rank(await Vision.embed($('video'), ...sq), items); } catch { continue; }
+    let r; const sq = ringSquare(); try { r = Vision.rank(await Vision.embed($('video'), ...sq), scannable()); } catch { continue; }
     if (me !== run) return;
     const [a, b] = r, gap = a.score - (b ? b.score : 0), maybe = a.it.sure - .14, close = a.score > maybe;
     if (close) { frames++; r.forEach(x => sums.set(x.it, (sums.get(x.it) || 0) + x.score)); picsOf(a.it); }
@@ -205,11 +230,13 @@ function drawOwner() {
       el('h2', { textContent: 'Bring it back' }), go, inp, err);
   }
   box.replaceChildren(
-    el('button', { className: 'glass main', textContent: 'Add an ornament', disabled: !ready, onclick: newOrnament }),
-    ...(draft.load() && ready ? [el('button', { className: 'second', textContent: 'Finish the one you started', onclick: () => { const d = draft.load(); openEdit(items.find(i => i.id === d.id) || null, d); } })] : []),
+    el('button', { className: 'glass main', textContent: 'Add a trip', onclick: newTrip }),
+    el('p', { className: 'help', textContent: 'Start with the album. The ornament can come later.' }),
+    el('button', { className: 'second', textContent: 'I have the ornament with me', disabled: !ready, onclick: newOrnament }),
+    ...(hasDraft(draft.load()) ? [el('button', { className: 'second', textContent: 'Finish the one you started', onclick: () => { const d = draft.load(); openEdit(items.find(i => i.id === d.id) || null, d); } })] : []),
     ...(Store.guestLink && items.length ? [el('button', { className: 'second', textContent: 'Guest sign and link', onclick: () => openSign() })] : []),
     el('h2', { textContent: 'On the tree' }),
-    ...(items.length ? items.map(it => el('button', { className: 'row', onclick: () => openEdit(it) }, thumb(it), el('span', {}, it.name, el('small', { textContent: it.when || 'Tap to edit' }))))
+    ...(items.length ? items.map(it => el('button', { className: 'row', onclick: () => openEdit(it) }, thumb(it), el('span', {}, it.name, el('small', { textContent: it.vec.length ? it.when || 'Tap to edit' : 'Needs its ornament' }))))
       : [el('p', { className: 'help', textContent: 'Nothing yet.' })]),
     ...(Store.onGitHub ? [el('button', { className: 'quiet', textContent: 'Disconnect this phone', onclick: () => { Store.disconnect(); drawOwner(); } })] : []));
 }
@@ -223,19 +250,24 @@ const draft = {
   clear() { try { sessionStorage.removeItem(DRAFT); } catch {} }
 };
 function openEdit(it, d) {
-  editing = it; shots = d ? d.shots : []; shape = d ? d.shape || null : null; picks = d ? d.pics || null : null;
+  editing = it; shots = d && d.shots || []; shape = d ? d.shape || null : null; picks = d ? d.pics || null : null;
   const from = d || it || {};
-  $('editTitle').textContent = it ? it.name : 'Now the album';
+  $('editTitle').textContent = it ? it.name : shots.length ? 'Now the album' : 'New trip'; $('editSaid').textContent = ''; $('saveMore').hidden = !!it || shots.length > 0;
   $('fName').value = from.name || ''; $('fWhen').value = from.when || ''; $('fUrl').value = from.url || '';
   $('deleteBtn').hidden = !it; $('deleteBtn').textContent = 'Remove this ornament'; delete $('deleteBtn').dataset.sure; $('editErr').textContent = '';
   drawShots(); drawPicks(); checkLink(); show('edit');
 }
+const hasDraft = d => !!d && !!((d.shots && d.shots.length) || d.name || d.url || (d.pics && d.pics.length));
+function newTrip() { draft.clear(); openEdit(null); }
+function addOrnamentTo(it) { draft.clear(); openEdit(it); capture(); }
 function newOrnament() { editing = null; shots = []; shape = picks = null; draft.clear(); ['fName', 'fWhen', 'fUrl'].forEach(i => $(i).value = ''); capture(); }
 function drawShots() {
   $('shots').replaceChildren(...(shots.length ? shots.map(s => el('img', { src: safeImg(s.thumb), alt: '' })) : editing ? [thumb(editing)] : []));
-  $('verdict').textContent = '';
+  const bare = !shots.length && !(editing && editing.vec.length); $('takeShots').textContent = bare ? 'Add the ornament now' : 'Retake the photos'; $('takeShots').className = bare ? 'second' : 'quiet'; $('takeShots').disabled = !ready;
+  if (bare) $('shots').replaceChildren();
+  $('verdict').textContent = bare ? 'No ornament with you? Save the trip and add it later. Until then it hangs as a luggage tag.' : '';
   if (!shots.length) return;
-  const v = Vision.review(shots.flatMap(s => s.vecs.map(Vision.unpack)), items.filter(i => i !== editing));
+  const v = Vision.review(shots.flatMap(s => s.vecs.map(Vision.unpack)), scannable().filter(i => i !== editing));
   $('verdict').textContent = v.rival ? 'These are clear, but it looks a lot like ' + v.rival.name + '. When the app can’t tell them apart it will ask which one.'
     : v.fit > .72 ? 'Good photos. This ornament should be easy to recognize.'
     : 'These will work, but it may be slow to recognize. Retaking them in brighter light would help.';
@@ -359,20 +391,21 @@ $('pasteBtn').onclick = async () => {
 $('editForm').onsubmit = async e => {
   e.preventDefault();
   const err = $('editErr'), url = checkLink(), name = $('fName').value.trim();
-  err.textContent = !editing && !shots.length ? 'Take the ornament photos first.' : !url ? 'Paste the album link first.' : !name ? 'Give the trip a name.' : '';
+  err.textContent = !url ? 'Paste the album link first.' : !name ? 'Give the trip a name.' : '';
   if (err.textContent) return;
-  const b = $('saveBtn'); b.disabled = true; b.textContent = 'Hanging it on the tree…';
+  $('editSaid').textContent = ''; const more = e.submitter === $('saveMore'), b = $('saveBtn'); b.disabled = $('saveMore').disabled = true; b.textContent = 'Hanging it on the tree…';
   const id = editing ? editing.id : crypto.randomUUID();
   const patch = { id, name, when: $('fWhen').value.trim(), url, ...(shots.length && { mask: null, loop: null, thumb: shots[0].thumb, ...shape, vecs: shots.flatMap(s => s.vecs) }) };
   const old = editing && editing.pics;
   try {
     if (picks) patch.pics = await Store.savePics(picks);
-    use(await Store.update(list => { const i = list.findIndex(x => x.id === id); i < 0 ? list.push({ ...patch, spot: Tree.freeSpot(list) }) : list[i] = { ...list[i], ...patch }; }));
+    use(await Store.update(list => { const i = list.findIndex(x => x.id === id); i < 0 ? list.push({ vecs: [], ...patch, spot: Tree.freeSpot(list) }) : list[i] = { ...list[i], ...patch }; }));
     if (picks && old) Store.dropPics(old);
-    state = 'ready'; const first = !editing && items.length === 1; draft.clear();
+    state = 'ready'; const first = !editing && !Store.linkSeen; draft.clear();
+    if (more) { openEdit(null); $('editSaid').textContent = name + ' is on the tree. Next trip:'; } else
     goHome(id).then(() => { if (first && !$('home').hidden && !Tree.out) openSign(true); }); // hang it on the tree, for real
   } catch (x) { err.textContent = x.message; }
-  b.disabled = false; b.textContent = 'Hang it on the tree';
+  b.disabled = $('saveMore').disabled = false; b.textContent = 'Hang it on the tree';
 };
 $('deleteBtn').onclick = async e => {
   if (!e.target.dataset.sure) { e.target.dataset.sure = 1; e.target.textContent = 'Tap again to remove it. The album itself stays.'; return; }
@@ -383,6 +416,7 @@ $('deleteBtn').onclick = async e => {
 
 /* Guest sign */
 function openSign(first) {
+  Store.linkSeen = true;
   $('signFirst').hidden = !first; $('shareLink').hidden = !navigator.share;
   const q = qrcode(0, 'M'); q.addData(Store.guestLink); q.make();
   $('qr').innerHTML = q.createSvgTag({ cellSize: 6, margin: 12, scalable: true });
@@ -399,13 +433,14 @@ async function refresh() {
 }
 (async () => {
   Lights.start();
+  await Promise.race([Promise.all(['40px Gloock', '600 25px Figtree'].map(f => document.fonts.load(f))).catch(() => {}), new Promise(r => setTimeout(r, 2500))]); // tags are drawn with these
   await refresh(); const back = inHand(); if (back) goHome(back); else drawHome(); document.body.classList.add('clear'); // the fog on the glass lifts
   try { await Vision.init(); ready = true; Outline.start(); }
   catch { state = items.length ? state : 'error'; window.loadError = 'The scanner could not load. You can still tap an ornament.'; }
-  const sb = $('scanBtn'); sb.disabled = !(ready && items.length); sb.textContent = 'Scan an ornament'; if (!ready) drawHome();
+  scanLabel(); if (!ready) drawHome();
   if (!$('owner').hidden) drawOwner();
   // Copying a link means leaving Safari, which may reload this page: pick up where they left off.
-  const d = draft.load(); if (d && d.shots.length && ready && Store.canSave && state !== 'locked') openEdit(items.find(i => i.id === d.id) || null, d);
+  const d = draft.load(); if (hasDraft(d) && Store.canSave && state !== 'locked') openEdit(items.find(i => i.id === d.id) || null, d);
   if (!ready) { $('scanBtn').textContent = 'Scanner unavailable'; $('notice').textContent = 'The scanner could not load. You can still tap an ornament.'; $('notice').hidden = false; }
 })();
 }

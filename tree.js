@@ -110,7 +110,7 @@ const Tree = (() => {
     h.remove(); it.el.classList.remove('away'); if (!calm.matches) { ripple = { x: p.x, y: p.y, t: performance.now() }; it.el.classList.remove('home'); void it.el.offsetWidth; it.el.classList.add('home'); } kick();
   }
   function words(it) {
-    $('trip').textContent = it.name; $('when').textContent = it.when || ''; $('openAlbum').dataset.id = it.id; $('says').classList.remove('on'); void $('says').offsetWidth; $('says').classList.add('on');
+    $('trip').textContent = it.name; $('when').textContent = it.when || ''; $('openAlbum').dataset.id = it.id; $('addOrn').hidden = !(it.tag && Store.canSave); if (it.tag) $('when').textContent = (it.when ? it.when + '. ' : '') + 'Waiting for its ornament'; $('says').classList.remove('on'); void $('says').offsetWidth; $('says').classList.add('on');
     $('prev').hidden = $('next').hidden = items.length < 2;
   }
   // One move at a time; taps during a move wait their turn, and only the latest counts.

@@ -9,9 +9,9 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; media-src 'self' blob: mediastream:; connect-src 'self' https://api.github.com; base-uri 'none'; form-action 'none'">
 <meta name="apple-mobile-web-app-title" content="We Were Here">
 <meta name="theme-color" content="#07140f">
-<link rel="icon" type="image/png" href="favicon.png?v=5">
-<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png?v=5">
-<link rel="stylesheet" href="style.css?v=5">
+<link rel="icon" type="image/png" href="favicon.png?v=6">
+<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png?v=6">
+<link rel="stylesheet" href="style.css?v=6">
 </head>
 <body>
 
@@ -37,6 +37,7 @@
       <p id="trip"></p>
       <p id="when"></p>
       <button id="openAlbum" class="glass main">Open the photos</button>
+      <button id="addOrn" class="second" hidden>Add its ornament</button>
       <button id="putBack" class="quiet">Back to the tree</button>
     </div>
   </div>
@@ -67,6 +68,7 @@
 <main id="edit" class="view page" hidden>
   <button class="quiet back" data-go="owner">Back</button>
   <h1 id="editTitle">New ornament</h1>
+  <p id="editSaid" role="status"></p>
   <form id="editForm" autocomplete="off">
     <div id="shots"></div>
     <p id="verdict" class="help" role="status"></p>
@@ -87,6 +89,7 @@
     <input id="fWhen" maxlength="40" placeholder="June 2026">
     <p id="editErr" class="err" role="alert"></p>
     <button id="saveBtn" class="glass main">Hang it on the tree</button>
+    <button id="saveMore" class="second" hidden>Save and add another</button>
     <button type="button" id="deleteBtn" class="danger" hidden>Remove this ornament</button>
   </form>
 </main>
@@ -107,12 +110,12 @@
 
 <script src="vendor/ort.wasm.min.js"></script>
 <script src="vendor/qrcode.js"></script>
-<script src="store.js?v=5"></script>
-<script src="vision.js?v=5"></script>
-<script src="outline.js?v=5"></script>
-<script src="show.js?v=5"></script>
-<script src="lights.js?v=5"></script>
-<script src="tree.js?v=5"></script>
-<script src="app.js?v=5"></script>
+<script src="store.js?v=6"></script>
+<script src="vision.js?v=6"></script>
+<script src="outline.js?v=6"></script>
+<script src="show.js?v=6"></script>
+<script src="lights.js?v=6"></script>
+<script src="tree.js?v=6"></script>
+<script src="app.js?v=6"></script>
 </body>
 </html>
