@@ -180,21 +180,32 @@ function drawOwner() {
   const box = $('ownerBody');
   if (state === 'locked') return box.replaceChildren(el('p', { textContent: 'This tree already has ornaments. Open the guest link or scan the sign on this phone first, then come back here.' }));
   if (!Store.canSave) {
-    const inp = el('input', { id: 'tok', type: 'password', autocomplete: 'off', placeholder: 'github_pat_…' }), err = el('p', { className: 'err' });
-    inp.setAttribute('aria-label', 'Save key');
+    const inp = el('input', { id: 'tok', type: 'password', autocomplete: 'off', placeholder: 'or paste it here' }), err = el('p', { className: 'err' });
+    inp.setAttribute('aria-label', 'Save key'); err.setAttribute('role', 'alert');
+    const connect = async key => {
+      key = (key.match(/(github_pat_|ghp_)\w+/) || [''])[0]; err.textContent = '';
+      if (!key) { err.textContent = 'That isn’t a save key. It starts with github_pat_.'; return; }
+      go.disabled = true; go.textContent = 'Connecting…';
+      try { await Store.connect(key); await refresh(); drawOwner(); } catch (x) { err.textContent = x.message; go.disabled = false; go.textContent = 'Paste my key'; }
+    };
+    const go = el('button', { className: 'glass main', textContent: 'Paste my key', onclick: async () => {
+      if (inp.value.trim()) return connect(inp.value);
+      try { connect(await navigator.clipboard.readText()); } catch { inp.focus(); err.textContent = 'Press and hold in the box, then tap Paste.'; }
+    } });
+    inp.oninput = () => { if (/(github_pat_|ghp_)\w{20,}/.test(inp.value)) connect(inp.value); };
+    const [owner, name] = Store.repo.split('/'), q = new URLSearchParams({ name: 'Travel Tree', description: 'Lets our phones add ornaments', target_name: owner, expires_in: '366', contents: 'write' });
     return box.replaceChildren(
-      el('p', { textContent: 'To add ornaments from this phone, paste the save key once. Guests never need it.' }), inp, err,
-      el('button', { className: 'glass main', textContent: 'Connect this phone', onclick: async e => {
-        e.target.disabled = true; err.textContent = '';
-        try { await Store.connect(inp.value.trim()); await refresh(); drawOwner(); } catch (x) { err.textContent = x.message; e.target.disabled = false; }
-      } }),
-      el('h2', { textContent: 'Where to get the key' }),
-      el('ol', {}, ...['On GitHub, open Settings, Developer settings, Personal access tokens, Fine-grained tokens.', 'Generate a new token. Under repository access choose “Only select repositories” and pick ' + Store.repo + '.', 'Under permissions, set Contents to “Read and write”. Leave the rest alone.', 'Copy the token and paste it above.'].map(t => el('li', { textContent: t }))));
+      el('p', { textContent: 'This phone needs a save key once. Guests never do.' }),
+      el('h2', { textContent: 'Get the key' }),
+      el('p', { className: 'help', textContent: 'Already have it from the other phone? Skip to pasting it.' }),
+      el('a', { className: 'glass main', href: 'https://github.com/settings/personal-access-tokens/new?' + q, target: '_blank', rel: 'noreferrer noopener', textContent: 'Make my key on GitHub' }),
+      el('ol', {}, ...['Most of the form is filled in for you.', 'Under Repository access, choose “Only select repositories”, then ' + name + '.', 'Tap Generate token, copy it, and come back here.'].map(t => el('li', { textContent: t }))),
+      el('h2', { textContent: 'Bring it back' }), go, inp, err);
   }
   box.replaceChildren(
     el('button', { className: 'glass main', textContent: 'Add an ornament', disabled: !ready, onclick: newOrnament }),
     ...(draft.load() && ready ? [el('button', { className: 'second', textContent: 'Finish the one you started', onclick: () => { const d = draft.load(); openEdit(items.find(i => i.id === d.id) || null, d); } })] : []),
-    ...(Store.guestLink && items.length ? [el('button', { className: 'second', textContent: 'Guest sign and link', onclick: openSign })] : []),
+    ...(Store.guestLink && items.length ? [el('button', { className: 'second', textContent: 'Guest sign and link', onclick: () => openSign() })] : []),
     el('h2', { textContent: 'On the tree' }),
     ...(items.length ? items.map(it => el('button', { className: 'row', onclick: () => openEdit(it) }, thumb(it), el('span', {}, it.name, el('small', { textContent: it.when || 'Tap to edit' }))))
       : [el('p', { className: 'help', textContent: 'Nothing yet.' })]),
@@ -356,7 +367,8 @@ $('editForm').onsubmit = async e => {
     if (picks) patch.pics = await Store.savePics(picks);
     use(await Store.update(list => { const i = list.findIndex(x => x.id === id); i < 0 ? list.push({ ...patch, spot: Tree.freeSpot(list) }) : list[i] = { ...list[i], ...patch }; }));
     if (picks && old) Store.dropPics(old);
-    state = 'ready'; draft.clear(); goHome(id); // hang it on the tree, for real
+    state = 'ready'; const first = !editing && items.length === 1; draft.clear();
+    goHome(id).then(() => { if (first && !$('home').hidden && !Tree.out) openSign(true); }); // hang it on the tree, for real
   } catch (x) { err.textContent = x.message; }
   b.disabled = false; b.textContent = 'Hang it on the tree';
 };
@@ -368,11 +380,13 @@ $('deleteBtn').onclick = async e => {
 };
 
 /* Guest sign */
-function openSign() {
+function openSign(first) {
+  $('signFirst').hidden = !first; $('shareLink').hidden = !navigator.share;
   const q = qrcode(0, 'M'); q.addData(Store.guestLink); q.make();
   $('qr').innerHTML = q.createSvgTag({ cellSize: 6, margin: 12, scalable: true });
   $('copyLink').textContent = 'Copy the guest link'; show('sign');
 }
+$('shareLink').onclick = () => navigator.share({ title: 'The Travel Tree', url: Store.guestLink }).catch(() => {});
 $('printBtn').onclick = () => print();
 $('copyLink').onclick = async () => { try { await navigator.clipboard.writeText(Store.guestLink); $('copyLink').textContent = 'Copied'; } catch { $('copyLink').textContent = 'Could not copy'; } };
 
