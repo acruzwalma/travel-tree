@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>The Travel Tree</title>
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; media-src 'self' blob: mediastream:; connect-src 'self' https://api.github.com; base-uri 'none'; form-action 'none'">
+<meta name="theme-color" content="#07140f">
+<link rel="icon" href="icon.svg">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<canvas id="lights" aria-hidden="true"></canvas>
+
+<main id="home" class="view">
+  <h1>The Travel Tree</h1>
+  <ul id="tree" aria-label="Ornaments on the tree"></ul>
+  <div id="caption" aria-live="polite">
+    <p id="trip"></p>
+    <p id="when"></p>
+  </div>
+  <p id="notice" role="status" hidden></p>
+  <div class="foot">
+    <button id="scanBtn" class="glass main" disabled>Loading…</button>
+    <button id="ownerBtn" class="quiet">Owner settings</button>
+  </div>
+</main>
+
+<main id="scan" class="view" hidden>
+  <video id="video" playsinline muted autoplay></video>
+  <div id="frost" aria-hidden="true"></div>
+  <div id="ring" aria-hidden="true"><div id="bulbs"></div></div>
+  <div class="bar"><button id="scanClose" class="glass">Close</button><button id="torch" class="glass" hidden>Light</button></div>
+  <p id="hint" role="status">Look at one ornament</p>
+  <div id="capture" hidden>
+    <button id="shutter" aria-label="Take this photo anyway" hidden></button>
+    <p id="anyway" hidden>Take it anyway</p>
+  </div>
+  <div id="sheet" hidden></div>
+</main>
+
+<main id="owner" class="view page" hidden>
+  <button class="quiet back" data-go="home">Back to the tree</button>
+  <h1 id="ownerTitle">Owner settings</h1>
+  <div id="ownerBody"></div>
+</main>
+
+<main id="edit" class="view page" hidden>
+  <button class="quiet back" data-go="owner">Back</button>
+  <h1 id="editTitle">New ornament</h1>
+  <form id="editForm" autocomplete="off">
+    <div id="shots"></div>
+    <p id="verdict" class="help" role="status"></p>
+    <button type="button" id="takeShots" class="quiet">Retake the photos</button>
+    <label for="fUrl">Album link</label>
+    <button type="button" id="pasteBtn" class="second">Paste album link</button>
+    <input id="fUrl" type="text" inputmode="url" autocapitalize="off" spellcheck="false" placeholder="https://…">
+    <p id="linkSays" class="help" role="status"></p>
+    <a id="tryLink" class="quiet" target="_blank" rel="noreferrer noopener" hidden>Open the album to check it</a>
+    <label for="fName">Trip</label>
+    <input id="fName" maxlength="60" placeholder="Lake Como">
+    <label for="fWhen">When</label>
+    <input id="fWhen" maxlength="40" placeholder="June 2026">
+    <p id="editErr" class="err" role="alert"></p>
+    <button id="saveBtn" class="glass main">Hang it on the tree</button>
+    <button type="button" id="deleteBtn" class="danger" hidden>Remove this ornament</button>
+  </form>
+</main>
+
+<main id="sign" class="view page" hidden>
+  <button class="quiet back noprint" data-go="owner">Back</button>
+  <div class="poster">
+    <h1>Every ornament is a trip</h1>
+    <div class="tag"><div id="qr"></div></div>
+    <p>Scan the tag with your phone. Then look at any ornament on the tree through it.</p>
+  </div>
+  <button id="printBtn" class="glass main noprint">Print the sign</button>
+  <button id="copyLink" class="second noprint">Copy the guest link</button>
+  <p class="help noprint">Anyone with this code can see the album links. Share it only with people you'd show the albums to.</p>
+</main>
+
+<script src="vendor/ort.wasm.min.js"></script>
+<script src="vendor/qrcode.js"></script>
+<script src="store.js"></script>
+<script src="vision.js"></script>
+<script src="lights.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
