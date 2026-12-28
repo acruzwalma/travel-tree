@@ -9,3 +9,5 @@ Point your phone at a Christmas ornament and it opens the photo album from that 
 - `data/`: trip names, ornament pictures, album links and favorite photos, all encrypted. The key is only in the guest link. If every copy of that link is lost, the ornaments have to be added again.
 
 Design idea: focus. Home is the tree. An ornament comes forward when tapped, its colors light the room, and it always flies back to the same branch. One string of lights marks the middle, hugs the ornament's real shape, then unwinds into a garland of favorites that settles into the album.
+
+When changing any `.js` or `.css` file, raise the `?v=` number everywhere in `index.html` and `outline.js`, or phones may run a mix of old and new files.
