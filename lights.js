@@ -3,7 +3,7 @@ const Lights = (() => {
   const cv = document.getElementById('lights'), cx = cv.getContext('2d');
   const still = matchMedia('(prefers-reduced-motion: reduce)');
   const HOME = [[255, 190, 92], [255, 122, 74], [255, 220, 160], [120, 214, 160], [214, 60, 58]];
-  let W, H, dots = [], sprites = [], colors = HOME.map(c => [...c]), goal = HOME, on = true, last = 0, raf = 0, ticket = 0, stale = 0;
+  let W, H, dots = [], sprites = [], colors = HOME.map(c => [...c]), goal = HOME, on = true, last = 0, raf = 0, ticket = 0, stale = 0, dive = 0;
 
   function sprite([r, g, b], i) {
     const s = sprites[i] ||= Object.assign(document.createElement('canvas'), { width: 128, height: 128 }), c = s.getContext('2d');
@@ -31,11 +31,13 @@ const Lights = (() => {
     q.addColorStop(0, `rgba(${r | 0},${g | 0},${b | 0},.34)`); q.addColorStop(1, `rgba(${r | 0},${g | 0},${b | 0},0)`);
     cx.fillStyle = q; cx.fillRect(0, 0, W, H);
     cx.globalCompositeOperation = 'lighter';
+    const z = dive ? 1 + ((performance.now() - dive) / 900) ** 2 * 4.5 : 1; // flying through the lights
     for (const d of dots) {
       const w = still.matches ? 1 : .72 + .28 * Math.sin(t / 1000 * d.s + d.p);
       cx.globalAlpha = d.a * w;
-      const x = d.x * W + (still.matches ? 0 : Math.sin(t / 4200 * d.s + d.p) * 7), y = d.y * H;
-      cx.drawImage(sprites[d.c], x - d.r, y - d.r, d.r * 2, d.r * 2);
+      const x = d.x * W + (still.matches ? 0 : Math.sin(t / 4200 * d.s + d.p) * 7), y = d.y * H, r = d.r * (1 + (z - 1) * .7), X = W / 2 + (x - W / 2) * z, Y = H * .42 + (y - H * .42) * z;
+      if (X < -r || X > W + r || Y < -r || Y > H + r) continue;
+      cx.drawImage(sprites[d.c], X - r, Y - r, r * 2, r * 2);
     }
   }
   function mix(k) {
@@ -55,6 +57,7 @@ const Lights = (() => {
     const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(img, 0, 0, 24, 24);
     const d = x.getImageData(0, 0, 24, 24).data, bins = {};
     for (let py = 4; py < 20; py++) for (let px = 4; px < 20; px++) { // the ornament, not the branches at the edge
+      if (d[(py * 24 + px) * 4 + 3] < 140) continue;
       const i = (py * 24 + px) * 4, r = d[i], g = d[i + 1], b = d[i + 2], hi = Math.max(r, g, b), lo = Math.min(r, g, b);
       if (hi < 40) continue;
       const h = hi === lo ? 0 : hi === r ? ((g - b) / (hi - lo) + 6) % 6 : hi === g ? (b - r) / (hi - lo) + 2 : (r - g) / (hi - lo) + 4;
@@ -69,12 +72,14 @@ const Lights = (() => {
     return [at(0), at(1), HOME[2], at(2), HOME[0]]; // two bulbs always stay warm white
   }
   function tint(src) {
+    if (src && src.getContext) { ++ticket; goal = palette(src); if (still.matches) { mix(1); draw(0); } else kick(); return goal; }
     const me = ++ticket, go = g => { goal = g; if (still.matches) { mix(1); draw(0); } else kick(); };
     if (!src || src.endsWith('.svg')) return go(HOME);
     const im = new Image(); im.onload = () => { if (me === ticket) go(palette(im)); }; im.src = src;
   }
   return {
     start() { colors.forEach(sprite); size(); kick(); addEventListener('resize', () => { clearTimeout(stale); stale = setTimeout(size, 150); }); document.addEventListener('visibilitychange', kick); },
-    play(v) { on = v; cv.hidden = !v; kick(); }, tint
+    dive() { if (!still.matches) dive = performance.now(); },
+    play(v) { on = v; dive = 0; cv.hidden = !v; kick(); }, tint
   };
 })();

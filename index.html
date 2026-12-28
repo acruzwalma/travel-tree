@@ -6,7 +6,7 @@
 <title>The Travel Tree</title>
 <meta name="robots" content="noindex,nofollow">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; media-src 'self' blob: mediastream:; connect-src 'self' https://api.github.com; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; media-src 'self' blob: mediastream:; connect-src 'self' https://api.github.com; base-uri 'none'; form-action 'none'">
 <meta name="theme-color" content="#07140f">
 <link rel="icon" href="icon.svg">
 <link rel="stylesheet" href="style.css">
@@ -32,7 +32,10 @@
 <main id="scan" class="view" hidden>
   <video id="video" playsinline muted autoplay></video>
   <div id="frost" aria-hidden="true"></div>
-  <div id="ring" aria-hidden="true"><div id="bulbs"></div></div>
+  <div id="ring" aria-hidden="true"></div>
+  <canvas id="fx" aria-hidden="true"></canvas>
+  <div id="found" role="status" hidden><p id="foundName"></p><p id="foundWhen"></p></div>
+  <button id="notThis" class="quiet" hidden>Not this one</button>
   <div class="bar"><button id="scanClose" class="glass">Close</button><button id="torch" class="glass" hidden>Light</button></div>
   <p id="hint" role="status">Look at one ornament</p>
   <div id="capture" hidden>
@@ -60,6 +63,11 @@
     <input id="fUrl" type="text" inputmode="url" autocapitalize="off" spellcheck="false" placeholder="https://…">
     <p id="linkSays" class="help" role="status"></p>
     <a id="tryLink" class="quiet" target="_blank" rel="noreferrer noopener" hidden>Open the album to check it</a>
+    <label for="pickBtn">Favorites</label>
+    <div id="picks"></div>
+    <button type="button" id="pickBtn" class="second">Pick 5 favorite photos</button>
+    <input id="fPics" type="file" accept="image/*" multiple hidden>
+    <p id="pickSays" class="help" role="status"></p>
     <label for="fName">Trip</label>
     <input id="fName" maxlength="60" placeholder="Lake Como">
     <label for="fWhen">When</label>
@@ -86,6 +94,8 @@
 <script src="vendor/qrcode.js"></script>
 <script src="store.js"></script>
 <script src="vision.js"></script>
+<script src="outline.js"></script>
+<script src="show.js"></script>
 <script src="lights.js"></script>
 <script src="app.js"></script>
 </body>

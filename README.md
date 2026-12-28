@@ -2,9 +2,10 @@
 
 Point your phone at a Christmas ornament and it opens the photo album from that trip.
 
-- `index.html`, `style.css`, `app.js`: screens and flow. `lights.js`: the blurred tree lights.
+- `index.html`, `style.css`, `app.js`: screens and flow. `lights.js`: the blurred tree lights. `show.js`: the string of lights, garland and handoff to the album.
+- `outline.js`, `outline-worker.js`: tracing the ornament's shape.
 - `vision.js`: recognition, done on the phone. `store.js`: saving.
-- `model/features.onnx`: MobileNetV2 (ONNX Model Zoo, Apache 2.0) with its classifier removed. `vendor/`: ONNX Runtime Web (MIT), qrcode-generator (MIT). `fonts/`: Gloock and Figtree (SIL OFL).
-- `data/ornaments.json`: trip names, thumbnails and album links, encrypted. The key is only in the guest link. If every copy of that link is lost, the ornaments have to be added again.
+- `model/features.onnx`: MobileNetV2 (ONNX Model Zoo, Apache 2.0) with its classifier removed. `model/outline.onnx`: U²-Netp (Apache 2.0). `vendor/`: ONNX Runtime Web (MIT), qrcode-generator (MIT). `fonts/`: Gloock and Figtree (SIL OFL).
+- `data/`: trip names, ornament pictures, album links and favorite photos, all encrypted. The key is only in the guest link. If every copy of that link is lost, the ornaments have to be added again.
 
-Design idea: focus. Lights stay blurred until you look at an ornament, then its colors light the room. In the scanner the glass is frosted and clears when a trip is recognized.
+Design idea: focus. Lights stay blurred until you look at an ornament, then its colors light the room. One string of lights marks the middle, hugs the ornament's real shape, then unwinds into a garland of favorites that settles into the album.

@@ -85,8 +85,32 @@ const Store = (() => {
       } catch (e) { if ((e.status === 409 || e.status === 422) && n < 3) continue; throw e; }
     }
   }
+  const okName = n => /^p-[\w-]{8,60}$/.test(n || '');
+  async function savePics(pics) {
+    const name = 'p-' + crypto.randomUUID(), text = await seal({ pics });
+    if (!onGitHub) ls.set(name, text);
+    else for (let n = 0; ; n++) {
+      try { await gh('/contents/data/' + name + '.json', { method: 'PUT', body: JSON.stringify({ message: 'Add favorites', content: btoa(text) }) }); break; }
+      catch (e) { if (e.status !== 409 || n > 3) throw e; await new Promise(r => setTimeout(r, 400 * (n + 1))); } // the other phone was saving
+    }
+    return name;
+  }
+  async function loadPics(name) {
+    if (!okName(name)) return [];
+    if (!onGitHub) { const t = ls.get(name); return t ? (await open(t)).pics : []; }
+    const r = await fetch('data/' + name + '.json'); // new files take a minute to reach the public page
+    const text = r.ok ? await r.text() : ls.get('token') ? await (await gh('/contents/data/' + name + '.json', {}, 'application/vnd.github.raw+json')).text() : null;
+    return text ? (await open(text)).pics : [];
+  }
+  async function dropPics(name) {
+    if (!okName(name)) return;
+    if (!onGitHub) return ls.set(name, null);
+    try { const f = (await (await gh('/contents/data')).json()).find(x => x.name === name + '.json'); if (f) await gh('/contents/data/' + f.name, { method: 'DELETE', body: JSON.stringify({ message: 'Remove favorites', sha: f.sha }) }); } catch {}
+  }
+  function makeKey() { if (!key) { key = toUrl(b64(crypto.getRandomValues(new Uint8Array(16)))); ls.set('key', key); } }
   return {
-    onGitHub, repo, load, update,
+    onGitHub, repo, load, update, loadPics, dropPics,
+    async savePics(p) { makeKey(); return savePics(p); },
     get canSave() { return !onGitHub || !!ls.get('token'); },
     async connect(token) {
       const old = ls.get('token'); ls.set('token', token);
