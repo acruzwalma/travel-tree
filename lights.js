@@ -74,7 +74,7 @@ const Lights = (() => {
   function tint(src) {
     if (src && src.getContext) { ++ticket; goal = palette(src); if (still.matches) { mix(1); draw(0); } else kick(); return goal; }
     const me = ++ticket, go = g => { goal = g; if (still.matches) { mix(1); draw(0); } else kick(); };
-    if (!src || src.endsWith('.svg')) return go(HOME);
+    if (!src || !src.startsWith('data:')) return go(HOME);
     const im = new Image(); im.onload = () => { if (me === ticket) go(palette(im)); }; im.src = src;
   }
   return {

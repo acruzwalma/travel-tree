@@ -5,7 +5,7 @@ const SHOTS = 8;
 let items = [], state = 'loading', ready = false, stream = null, run = 0, editing = null, shots = [];
 
 const safeUrl = u => { try { const x = new URL(u); return x.protocol === 'https:' ? x.href : null; } catch { return null; } };
-const safeImg = s => /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(s || '') ? s : 'icon.svg';
+const safeImg = s => /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(s || '') ? s : 'icon-512.png';
 const thumb = it => el('img', { src: safeImg(it.thumb), alt: '', draggable: false });
 const picsOf = it => it.album ||= Store.loadPics(it.pics).then(l => Promise.all(l.slice(0, 5).map(p => Outline.image(safeImg(p))))).catch(() => []);
 const use = list => { items = list.map(i => { const vec = i.vecs.map(Vision.unpack); return { ...i, vec, sure: Vision.cutoff(vec) }; });
@@ -152,7 +152,9 @@ async function found(it, frame, o) {
   const name = $('foundName'), box = $('found');
   name.replaceChildren(...[...it.name].map(ch => el('span', { textContent: ch }))); name.setAttribute('aria-label', it.name); $('foundWhen').textContent = it.when || '';
   box.hidden = false; box.className = ''; box.style.top = '36%'; box.style.transform = '';
-  let gone = false; const go = () => { if (gone || me !== run) return; gone = true; stopTracks(); remember(it.id); if (url) location.assign(url); };
+  let gone = false; const go = () => { if (gone || me !== run) return; gone = true; stopTracks(); remember(it.id); if (!url) return; location.assign(url);
+    // From the Home Screen the album can open on top of the app; have the tree ready underneath.
+    setTimeout(() => { if (me === run && inHand() === it.id && !$('scan').hidden) goHome(it.id); }, 2500); };
   $('notThis').hidden = false; $('notThis').onclick = e => { e.stopPropagation(); look(); };
   $('scan').onclick = e => { if (!box.hidden && !e.target.closest('button')) go(); };
   if (Show.calm) { box.className = 'on'; Show.end(); setTimeout(go, 1500); return; }
@@ -172,7 +174,7 @@ function unsure(list) {
 $('scanBtn').onclick = scan;
 $('scanClose').onclick = () => { if ($('capture').hidden) return goHome($('found').hidden ? null : heldId); const d = draft.load(); d ? openEdit(items.find(i => i.id === d.id) || editing, d) : editing ? openEdit(editing) : show('owner'); };
 // Coming back from an album: iPhones often freeze the camera, so go home cleanly.
-addEventListener('pageshow', e => { if (e.persisted) goHome(inHand()); });
+addEventListener('pageshow', e => { if (e.persisted && (inHand() || !$('scan').hidden)) goHome(inHand()); });
 document.addEventListener('visibilitychange', () => { if (document.hidden && stream && $('capture').hidden) goHome(); });
 
 /* Owner */

@@ -82,7 +82,7 @@ const Tree = (() => {
   async function set(list) {
     const me = ++round; items = list; items.forEach((it, i) => { if (!Number.isInteger(it.spot)) it.spot = i; });
     if (!layout()) return; paint(); kick();
-    const arts = await Promise.all(items.map(it => artOf(it).catch(() => 'icon.svg'))); if (me !== round) return;
+    const arts = await Promise.all(items.map(it => artOf(it).catch(() => 'icon-512.png'))); if (me !== round) return;
     box.replaceChildren(...items.map((it, i) => {
       const li = document.createElement('li'), b = document.createElement('button'), p = place(it.spot), e = make(it, arts[i]);
       b.type = 'button'; b.setAttribute('aria-label', it.name + (it.when ? ', ' + it.when : '')); b.className = 'orn'; b.style.cssText = `left:${p.x}px;top:${p.y}px;width:${T.small}px;height:${T.small}px`;

@@ -16,7 +16,9 @@ const Store = (() => {
   const fromUrl = s => s.replace(/-/g, '+').replace(/_/g, '/');
 
   let key = (location.hash.match(/k=([\w-]{22})/) || [])[1] || ls.get('key') || null;
-  if (key) ls.set('key', key);
+  // Keep the key in the address too, so "Add to Home Screen" carries it along.
+  const pin = () => { try { if (!location.hash.includes(key)) history.replaceState(history.state, '', location.pathname + location.search + '#k=' + key); } catch {} };
+  if (key) { ls.set('key', key); pin(); }
 
   const aes = async () => crypto.subtle.importKey('raw', unb64(fromUrl(key)), 'AES-GCM', false, ['encrypt', 'decrypt']);
   async function seal(obj) {
@@ -74,7 +76,7 @@ const Store = (() => {
       const cur = onGitHub ? await latest() : { sha: null, text: ls.get('data') || '{}' };
       const has = !!JSON.parse(cur.text).ct;
       if (has && !key) throw new Error('Open the guest link on this phone first.');
-      if (!has && !key) { key = toUrl(b64(crypto.getRandomValues(new Uint8Array(16)))); ls.set('key', key); }
+      if (!has && !key) { key = toUrl(b64(crypto.getRandomValues(new Uint8Array(16)))); ls.set('key', key); pin(); }
       const items = has ? (await open(cur.text)).items : [];
       change(items);
       const text = await seal({ items });
@@ -107,7 +109,7 @@ const Store = (() => {
     if (!onGitHub) return ls.set(name, null);
     try { const f = (await (await gh('/contents/data')).json()).find(x => x.name === name + '.json'); if (f) await gh('/contents/data/' + f.name, { method: 'DELETE', body: JSON.stringify({ message: 'Remove favorites', sha: f.sha }) }); } catch {}
   }
-  function makeKey() { if (!key) { key = toUrl(b64(crypto.getRandomValues(new Uint8Array(16)))); ls.set('key', key); } }
+  function makeKey() { if (!key) { key = toUrl(b64(crypto.getRandomValues(new Uint8Array(16)))); ls.set('key', key); pin(); } }
   return {
     onGitHub, repo, load, update, loadPics, dropPics,
     async savePics(p) { makeKey(); return savePics(p); },
