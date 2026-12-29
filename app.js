@@ -431,7 +431,7 @@ function albumLink(text) { // people often paste a whole message; find the link 
 function checkLink() {
   const raw = $('fUrl').value.trim(), url = albumLink(raw), box = $('linkSays'), open = $('tryLink');
   open.hidden = !url; if (url) open.href = url;
-  if (!raw) box.textContent = 'In Photos, open the shared album, tap Share, then Copy Link. Come back and tap Paste.';
+  if (!raw) box.textContent = 'In Photos, open the shared album, tap Manage Shared Album, then Copy Album Link. Come back and tap Paste.';
   else if (!url) box.textContent = 'That isn’t a web link. Copy the link from the shared album and try again.';
   else {
     const h = new URL(url).hostname, twin = items.find(i => i !== editing && i.url === url);
