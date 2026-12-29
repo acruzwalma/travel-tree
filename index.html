@@ -3,27 +3,29 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>We Were Here</title>
+<title>Travel Tree</title>
 <meta name="robots" content="noindex,nofollow">
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; media-src 'self' blob: mediastream:; connect-src 'self' https://api.github.com; base-uri 'none'; form-action 'none'">
-<meta name="apple-mobile-web-app-title" content="We Were Here">
+<meta name="apple-mobile-web-app-title" content="Travel Tree">
 <meta name="theme-color" content="#07140f">
-<link rel="icon" type="image/png" href="favicon.png?v=8">
-<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png?v=8">
-<link rel="stylesheet" href="style.css?v=8">
+<link rel="icon" type="image/png" href="favicon.png?v=9">
+<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png?v=9">
+<link rel="stylesheet" href="style.css?v=9">
 </head>
 <body>
 
 <canvas id="lights" aria-hidden="true"></canvas>
 
 <main id="home" class="view">
+  <div id="room" aria-hidden="true"></div>
   <div id="grove">
     <canvas id="fir" aria-hidden="true"></canvas>
     <canvas id="twinkle" aria-hidden="true"></canvas>
     <ul id="tree" aria-label="Ornaments on the tree"></ul>
   </div>
-  <h1>We Were Here</h1>
+  <h1>Travel Tree</h1>
+  <p id="from" aria-hidden="true"></p>
   <p id="notice" role="status" hidden></p>
   <div class="foot">
     <button id="scanBtn" class="glass main" disabled>Loading…</button>
@@ -38,11 +40,12 @@
       <p id="when"></p>
       <button id="playReel" class="glass main" hidden>Play the reel</button>
       <button id="openAlbum" class="glass main">Open the photos</button>
-      <button id="addOrn" class="second" hidden>Add its ornament</button>
       <button id="putBack" class="quiet">Back to the tree</button>
     </div>
   </div>
 </main>
+
+<canvas id="fold" aria-hidden="true" hidden></canvas>
 
 <main id="scan" class="view" hidden>
   <video id="video" playsinline muted autoplay></video>
@@ -57,7 +60,7 @@
   <div id="reelBar" hidden><button id="sound" class="glass" hidden>Tap for sound</button><button id="skipReel" class="glass">See the photos</button></div>
   <div id="reelEnd" hidden>
     <p id="endName"></p><p id="endSays"></p>
-    <div><button id="seePhotos" class="glass main">See all the photos</button><button id="again" class="second">Watch again</button><button id="reelHome" class="quiet">Back to the tree</button></div>
+    <div><button id="seePhotos" class="glass main">See all the photos</button><button id="reelHome" class="quiet">Back to the tree</button></div>
   </div>
   <p id="hint" role="status">Look at one ornament</p>
   <div id="capture" hidden>
@@ -112,7 +115,7 @@
   <p id="signFirst" class="noprint" hidden>Your first trip is on the tree. Now save the guest link: it’s the only key to your trips, so keep a copy in Notes and send one to anyone who will help add ornaments.</p>
   <button id="shareLink" class="glass main noprint">Share or save the guest link</button>
   <div class="poster">
-    <h1>We Were Here</h1>
+    <h1>Travel Tree</h1>
     <div class="tag"><div id="qr"></div></div>
     <p>Every ornament is a trip. Scan the tag with your phone, then look at one through it.</p>
   </div>
@@ -123,12 +126,14 @@
 
 <script src="vendor/ort.wasm.min.js"></script>
 <script src="vendor/qrcode.js"></script>
-<script src="store.js?v=8"></script>
-<script src="vision.js?v=8"></script>
-<script src="outline.js?v=8"></script>
-<script src="show.js?v=8"></script>
-<script src="lights.js?v=8"></script>
-<script src="tree.js?v=8"></script>
-<script src="app.js?v=8"></script>
+<script src="store.js?v=9"></script>
+<script src="vision.js?v=9"></script>
+<script src="outline.js?v=9"></script>
+<script src="show.js?v=9"></script>
+<script src="lights.js?v=9"></script>
+<script src="fold.js?v=9"></script>
+<script src="room.js?v=9"></script>
+<script src="tree.js?v=9"></script>
+<script src="app.js?v=9"></script>
 </body>
 </html>

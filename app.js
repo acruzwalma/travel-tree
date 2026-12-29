@@ -10,6 +10,10 @@ const thumb = it => el('img', { src: safeImg(it.thumb), alt: '', draggable: fals
 const picsOf = it => it.album ||= Store.loadPics(it.pics).then(l => Promise.all(l.slice(0, 5).map(p => Outline.image(safeImg(p))))).catch(() => []);
 // A trip whose ornament isn't here yet hangs as a luggage tag with its name on it.
 const TAGS = [['#c8322b', '#fbf6ea'], ['#f1dfb8', '#4a2a12'], ['#1f6d78', '#fbf6ea'], ['#e9a13b', '#3a1d08'], ['#7b3a86', '#fbf6ea']];
+const TAGLOOP = (() => { // the tag's outline, 34 points clockwise from the top
+  const P = [[240, 34], [297, 34], [375, 118], [375, 424], [353, 446], [127, 446], [105, 424], [105, 118], [183, 34], [240, 34]], d = [0]; for (let i = 1; i < P.length; i++) d.push(d[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]));
+  return Array.from({ length: 34 }, (_, n) => { const s = n / 34 * d[d.length - 1], i = d.findIndex((v, j) => j && v >= s) || 1, f = (s - d[i - 1]) / (d[i] - d[i - 1]); return [0, 1].map(c => (P[i - 1][c] + (P[i][c] - P[i - 1][c]) * f) / 480); });
+})();
 function tagged(it) {
   const c = el('canvas', { width: 480, height: 480 }), g = c.getContext('2d'), [bg, ink] = TAGS[(it.spot || 0) % TAGS.length], L = 105, R = 375, T = 34, B = 446;
   const body = k => { g.beginPath(); g.moveTo(L + 78, T + k); g.lineTo(R - 78, T + k); g.lineTo(R - k, T + 84); g.lineTo(R - k, B - 20); g.quadraticCurveTo(R - k, B - k, R - 22, B - k); g.lineTo(L + 22, B - k); g.quadraticCurveTo(L + k, B - k, L + k, B - 20); g.lineTo(L + k, T + 84); g.closePath(); };
@@ -26,7 +30,7 @@ function tagged(it) {
   lines.forEach((l, i) => g.fillText(l, 240, 262 + (i - (lines.length - 1) / 2) * px * 1.08, 226));
   if (it.when) { g.globalAlpha = .8; g.font = '600 25px Figtree, sans-serif'; g.fillText(it.when, 240, 408, 210); }
   const t = el('canvas', { width: 200, height: 200 }), h = t.getContext('2d'); h.fillStyle = '#12362a'; h.fillRect(0, 0, 200, 200); h.drawImage(c, 0, 0, 200, 200);
-  return { ...it, tag: c, thumb: t.toDataURL('image/jpeg', .85), cx: .5, cy: .5, size: .86, top: [.5, .1], loop: null };
+  return { ...it, tag: c, thumb: t.toDataURL('image/jpeg', .85), cx: .5, cy: .5, size: .86, top: [.5, .1], loop: TAGLOOP };
 }
 const scannable = () => items.filter(i => i.vec.length);
 const use = list => { items = list.map(i => { const vec = (i.vecs || []).map(Vision.unpack); if (!vec.length) return tagged({ ...i, vec, sure: 9 }); return { ...i, vec, sure: Vision.cutoff(vec) }; });
@@ -56,10 +60,9 @@ function drawHome() {
     : state === 'new' || (state === 'ready' && !items.length) ? 'The first trip goes here. Open Owner settings to add it.'
     : state === 'error' ? window.loadError : '';
   n.hidden = !n.textContent;
-  return Tree.set(items);
+  const hung = Tree.set(items); hung.then(() => Room.set(items, picsOf)); return hung;
 }
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
-$('addOrn').onclick = e => { const it = Tree.find($('openAlbum').dataset.id); if (it) addOrnamentTo(items.find(i => i.id === it.id)); };
 $('openAlbum').onclick = e => { const it = Tree.find(e.currentTarget.dataset.id), url = it && safeUrl(it.url); if (url) { remember(it.id); location.assign(url); } };
 // Which ornament is in hand, so it can be hung back on its own branch when they return.
 const HAND = 'travel-tree:hand';
@@ -198,7 +201,7 @@ function unlock() { if (!items.some(i => i.reel)) return; film.muted = false; fi
 const reelOf = it => it.film ||= (it.got = 0, Store.loadReel(it.reel, p => { it.got = p; }).catch(e => { it.film = null; throw e; }));
 function playReel(it, { art, shape, box, pics, me, lifted }) {
   const stage = $('scan'), end = $('reelEnd'), url = safeUrl(it.url); let src = null, framed = false, failed = null, over = false;
-  heldId = it.id; end.hidden = true; $('reelBar').hidden = true; film.classList.remove('on');
+  heldId = it.id; Fold.fresh(); end.hidden = true; $('reelBar').hidden = true; film.classList.remove('on');
   $('notThis').hidden = !!lifted; $('notThis').onclick = e => { e.stopPropagation(); quiet(); look(); };
   const photos = () => { quiet(); remember(it.id); if (!url) return; location.assign(url); setTimeout(() => { if (me === run && inHand() === it.id && !stage.hidden) goHome(it.id); }, 2500); };
   const roll = async () => {
@@ -207,13 +210,14 @@ function playReel(it, { art, shape, box, pics, me, lifted }) {
     try { await film.play(); } catch { film.muted = true; try { await film.play(); } catch (e) { return stuck(e); } }
     if (me !== run) return; Show.roll(true); film.classList.add('on'); $('found').hidden = $('notThis').hidden = true; $('reelBar').hidden = false; $('sound').hidden = !film.muted;
   };
-  const finale = () => { if (me !== run || over) return; over = true; film.pause(); film.classList.remove('on'); $('reelBar').hidden = true; Show.finale(); $('endName').textContent = it.name; $('endSays').textContent = failed || it.when || ''; $('again').hidden = !!failed; $('seePhotos').hidden = !url; end.hidden = false; $('found').hidden = $('notThis').hidden = true; };
+  const finale = () => { if (me !== run || over) return; over = true; film.pause(); if (!failed) return foldHome(it); film.classList.remove('on'); $('reelBar').hidden = true; Show.finale(); $('endName').textContent = it.name; $('endSays').textContent = failed || it.when || ''; $('seePhotos').hidden = !url; end.hidden = false; $('found').hidden = $('notThis').hidden = true; };
   const stuck = e => { failed = (e && e.message) || 'The reel couldn’t play here.'; if (framed) finale(); };
   reelOf(it).then(u => { src = u; roll(); }, stuck);
+  film.ontimeupdate = () => { if (film.src === src && film.duration - film.currentTime < 3) Fold.sample(film); };
   film.onended = () => { if (film.src === src) finale(); }; film.onerror = () => { if (film.src === src) stuck(new Error('This phone can’t play that video.')); };
   $('sound').onclick = e => { e.stopPropagation(); film.muted = false; $('sound').hidden = true; };
   $('skipReel').onclick = e => { e.stopPropagation(); url ? photos() : finale(); };
-  $('seePhotos').onclick = photos; $('again').onclick = () => { over = false; end.hidden = true; Show.roll(false); film.currentTime = 0; framed = true; roll(); }; $('reelHome').onclick = () => goHome(it.id);
+  $('seePhotos').onclick = photos; $('reelHome').onclick = () => goHome(it.id);
   stage.onclick = e => { if (me !== run || e.target.closest('button') || over || !film.classList.contains('on')) return; film.paused ? film.play().catch(() => {}) : film.pause(); $('paused').hidden = !film.paused; };
   film.onplay = () => { $('paused').hidden = true; };
   if (Show.calm) { Show.end(); framed = true; roll(); if (failed) finale(); return; }
@@ -222,15 +226,28 @@ function playReel(it, { art, shape, box, pics, me, lifted }) {
     ready: () => { framed = true; if (failed) finale(); else roll(); },
     words: w => { const b = $('found'); b.style.top = w.y + 'px'; b.style.transform = ''; } });
 }
-function quiet() { film.pause(); film.onended = film.onerror = null; film.classList.remove('on'); film.removeAttribute('src'); film.load(); $('reelEnd').hidden = $('reelBar').hidden = $('paused').hidden = true; }
+// The reel is over: its last picture shrinks into the ornament, and the ornament is in hand with both choices.
+async function foldHome(it) {
+  Fold.sample(film); const im = Fold.still, fold = im && !Show.calm ? Fold.cover(im) : null;
+  remember(null); Tree.reset(); show('home', true); $('home').classList.add('held'); const me = ++run, mine = () => !$('home').hidden && me === run;
+  await drawHome(); const now = Tree.find(it.id); if (!now || !mine()) { Fold.drop(); return $('home').classList.remove('held'); }
+  const seat = await Tree.hold(now); if (fold && seat && mine()) await fold(seat, now.loop || ROUND); else Fold.drop();
+  $('home').classList.remove('held'); Tree.sway(now);
+}
+function quiet() { film.pause(); film.onended = film.onerror = film.ontimeupdate = null; film.classList.remove('on'); film.removeAttribute('src'); film.load(); $('reelEnd').hidden = $('reelBar').hidden = $('paused').hidden = true; }
 // Playing a reel straight from the tree: same stage, no camera.
-async function playFromTree(it) {
-  unlock(); const art = await it.art, pics = await Promise.race([picsOf(it), new Promise(r => setTimeout(r, 500, []))]);
+async function playFromTree(it, tapped) {
+  if (!tapped) unlock(); const art = await it.art, pics = await Promise.race([picsOf(it), new Promise(r => setTimeout(r, 500, []))]);
   remember(null); show('scan'); $('scan').className = 'view melted bare'; Lights.play(true); Show.begin(); const me = ++run;
   $('hint').textContent = ''; $('sheet').hidden = $('found').hidden = $('capture').hidden = true; Show.colors((Lights.tint(it.canvas || art) || []).slice(0, 3));
   const c = art || await Outline.image(safeImg(it.thumb)), size = it.size || .94, w = Math.min(innerWidth * .74, innerHeight * .4) / size, cx = it.cx ?? .5, cy = it.cy ?? .5;
   playReel(it, { art: c, shape: { cx, cy, size, top: it.top || [.5, .03], loop: it.loop }, box: [innerWidth / 2 - cx * w, innerHeight * .36 - cy * w, w], pics, me, lifted: true });
 }
+// Tapping an ornament that has a reel brings it forward and plays it, no second tap.
+Tree.tap = async it => {
+  if (Tree.out) return; unlock(); reelOf(it).catch(() => {}); $('home').classList.add('auto'); await Tree.focus(it);
+  if (Tree.out && Tree.out.id === it.id && !$('home').hidden) await playFromTree(it, true); $('home').classList.remove('auto');
+};
 $('playReel').onclick = () => { const it = items.find(i => i.id === $('openAlbum').dataset.id); if (it && it.reel) playFromTree(it); };
 // The camera can rest once the picture has faded. A fresh scan starts it again.
 function stopTracks() { if (stream) stream.getTracks().forEach(t => t.stop()); stream = null; }
@@ -264,7 +281,7 @@ function drawOwner() {
       try { connect(await navigator.clipboard.readText()); } catch { inp.focus(); err.textContent = 'Press and hold in the box, then tap Paste.'; }
     } });
     inp.oninput = () => { if (/(github_pat_|ghp_)\w{20,}/.test(inp.value)) connect(inp.value); };
-    const [owner, name] = Store.repo.split('/'), q = new URLSearchParams({ name: 'We Were Here', description: 'Lets our phones add ornaments', target_name: owner, expires_in: '366', contents: 'write' });
+    const [owner, name] = Store.repo.split('/'), q = new URLSearchParams({ name: 'Travel Tree', description: 'Lets our phones add ornaments', target_name: owner, expires_in: '366', contents: 'write' });
     return box.replaceChildren(
       el('p', { textContent: 'This phone needs a save key once. Guests never do.' }),
       el('h2', { textContent: 'Get the key' }),
@@ -485,7 +502,7 @@ function openSign(first) {
   $('qr').innerHTML = q.createSvgTag({ cellSize: 6, margin: 12, scalable: true });
   $('copyLink').textContent = 'Copy the guest link'; show('sign');
 }
-$('shareLink').onclick = () => navigator.share({ title: 'We Were Here', url: Store.guestLink }).catch(() => {});
+$('shareLink').onclick = () => navigator.share({ title: 'Travel Tree', url: Store.guestLink }).catch(() => {});
 $('printBtn').onclick = () => print();
 $('copyLink').onclick = async () => { try { await navigator.clipboard.writeText(Store.guestLink); $('copyLink').textContent = 'Copied'; } catch { $('copyLink').textContent = 'Could not copy'; } };
 

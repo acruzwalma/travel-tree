@@ -5,7 +5,7 @@ const Outline = (() => {
   function start() {
     if (w) return;
     try {
-      w = new Worker('outline-worker.js?v=8');
+      w = new Worker('outline-worker.js?v=9');
       w.onmessage = ({ data }) => { busy = wait.size > 1; const f = wait.get(data.id); wait.delete(data.id); if (f) f(data); };
       w.onerror = () => { wait.forEach(f => f({ ok: false })); wait.clear(); busy = false; };
     } catch { w = null; }

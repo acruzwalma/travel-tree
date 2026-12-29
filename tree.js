@@ -18,36 +18,21 @@ const Tree = (() => {
 
   function layout() {
     W = wrap.clientWidth; H = wrap.clientHeight; if (!W || !H) return false;
-    const top = 104, h = H - top - 118; T = { x: W / 2, top, h, half: Math.min(W * .49, h * .46) };
+    const top = 130, h = H - top - 118; T = { x: W / 2, top, h, half: Math.min(W * .49, h * .4) };
     T.small = Math.max(46, Math.min(82, T.half * (items.length > 12 ? .33 : .42))); T.big = Math.min(W * .74, H * .4);
     return true;
   }
 
-  /* Painting the fir once; only the lamps animate */
+  /* The fir is a picture, grown and lit once by tools/grow.py; only the lamps move.
+     It spans x -1.24..1.24 half-widths and v -.05..1.15 of the tree's height. */
+  const needles = new Image(); needles.src = 'art/fir.webp?v=9'; needles.onload = () => { if (W) paint(); };
   function paint() {
-    const D = Math.min(2, devicePixelRatio || 1), g = fir.getContext('2d'); fir.width = W * D; fir.height = H * D; tw.width = W * D; tw.height = H * D; g.scale(D, D);
-    let s = 11; const rnd = () => (s = s * 16807 % 2147483647) / 2147483647;
+    const D = Math.min(3, devicePixelRatio || 1), g = fir.getContext('2d'), q = Math.min(2, D); fir.width = W * D; fir.height = H * D; tw.width = W * q; tw.height = H * q; g.scale(D, D); g.imageSmoothingQuality = 'high';
     const glow = g.createRadialGradient(T.x, T.top + T.h * .6, 0, T.x, T.top + T.h * .6, T.h * .75); glow.addColorStop(0, 'rgba(255,190,100,.2)'); glow.addColorStop(1, 'rgba(255,190,100,0)'); g.fillStyle = glow; g.fillRect(0, 0, W, H);
-    g.fillStyle = '#2a180d'; g.fillRect(T.x - T.half * .06, T.top + T.h * .9, T.half * .12, T.h * .2);
-    // a dark core so the room never shows through the middle
-    g.fillStyle = '#06140d'; g.beginPath(); g.moveTo(T.x, T.top + 6); for (let v = .04; v <= 1; v += .04) g.lineTo(T.x + halfAt(v) * (.5 + rnd() * .12), T.top + v * T.h); for (let v = 1; v >= .04; v -= .04) g.lineTo(T.x - halfAt(v) * (.5 + rnd() * .12), T.top + v * T.h); g.fill();
-    const rows = 30;
-    for (let r = rows; r >= 0; r--) { // lower boughs first: upper ones overlap them
-      const v = r / rows, y0 = T.top + v * T.h * .97, w = halfAt(v) * 1.02 + 4, n = 9 + Math.round(v * 21), list = Array.from({ length: n }, (_, i) => (i + .5) / n * 2 - 1 + (rnd() - .5) * .16).sort((a, b) => Math.abs(b) - Math.abs(a));
-      for (const d of list) { // sides first, then the ones reaching toward you
-        const front = 1 - Math.abs(d), len = w * (.8 + rnd() * .28), droop = (12 + v * 26) * (.55 + front * .8), seg = 15 + v * 12 | 0, tone = rnd();
-        for (let k = 0; k <= seg; k++) {
-          const f = k / seg, px = T.x + d * len * f, py = y0 - 7 * Math.sin(f * 3) + droop * f * f, lit = f * f, l = (13 - f * 5) * (.55 + v * .5) * (.7 + rnd() * .5);
-          for (const side of [-1, 1]) {
-            const a = Math.atan2(droop * 2 * f, d * len || .01) + side * (.55 + rnd() * .45);
-            g.strokeStyle = `hsl(${138 + tone * 22 - lit * 14} ${34 + tone * 14}% ${5 + lit * (11 + front * 9) + rnd() * 6}%)`; g.lineWidth = 1.4; g.beginPath(); g.moveTo(px, py); g.lineTo(px + Math.cos(a) * l, py + Math.sin(a) * l + 2.5); g.stroke();
-          }
-        }
-      }
-    }
-    // strings of lights, wound around: only the front half shows
-    lamps = []; const turns = 7;
-    for (let i = 0; i < 150; i++) { const v = .05 + i / 150 * .93, a = v * turns * TAU; if (Math.cos(a) < -.12) continue; const x = T.x + Math.sin(a) * halfAt(v) * .9, y = T.top + v * T.h + Math.cos(a) * (6 + v * 13); lamps.push({ x, y, p: rnd() * 6.3, s: .5 + rnd() * 1.1, c: [[255, 196, 110], [255, 214, 150], [255, 170, 84]][i % 3] }); }
+    if (needles.naturalWidth) g.drawImage(needles, T.x - T.half * 1.24, T.top - T.h * .05, T.half * 2.48, T.h * 1.2);
+    // strings of lights, wound around: only the front half shows. Same rule as tools/grow.py, so each lamp sits in its own glow.
+    lamps = []; const rnd = n => { const v = Math.sin(n * 91.7) * 4375.5; return v - Math.floor(v); };
+    for (let i = 0; i < 300; i++) { const v = .035 + .95 * (i / 300) ** .66, a = v * 9 * TAU; if (Math.cos(a) < -.12) continue; lamps.push({ x: T.x + Math.sin(a) * halfAt(v) * .9 + T.half * .03 * Math.sin(i * 12.9), y: T.top + (v + Math.cos(a) * (.01 + v * .024) + .013 * Math.sin(i * 78.2)) * T.h, p: rnd(i) * 6.3, s: .5 + rnd(i + .5) * 1.1, c: [[255, 196, 110], [255, 214, 150], [255, 170, 84]][i % 3] }); }
   }
   let sprite = {}; const lamp = c => sprite[c] ||= (() => { const a = document.createElement('canvas'); a.width = a.height = 64; const g = a.getContext('2d'), q = g.createRadialGradient(32, 32, 0, 32, 32, 32); q.addColorStop(0, '#fff8e6'); q.addColorStop(.12, `rgba(${c},.95)`); q.addColorStop(.36, `rgba(${c},.28)`); q.addColorStop(1, `rgba(${c},0)`); g.fillStyle = q; g.fillRect(0, 0, 64, 64); return a; })();
   function shine(t) {
@@ -56,10 +41,12 @@ const Tree = (() => {
     for (const l of lamps) {
       let b = calm.matches ? .8 : .62 + .3 * Math.sin(t / 1000 * l.s + l.p);
       if (ripple) { const d = Math.hypot(l.x - ripple.x, l.y - ripple.y) / 300; b += 1.1 * Math.exp(-((age - d) ** 2) / .012) * (1 - age / 1.6); } // the lights answer when an ornament comes home
-      const r = 11 + b * 5; g.globalAlpha = Math.min(1, b); g.drawImage(lamp(l.c), l.x - r, l.y - r, r * 2, r * 2);
+      const r = 8 + b * 4; g.globalAlpha = Math.min(1, b); g.drawImage(lamp(l.c), l.x - r, l.y - r, r * 2, r * 2);
     }
-    const r = 46 + (calm.matches ? 0 : Math.sin(t / 900) * 4); g.globalAlpha = .95; g.drawImage(lamp([255, 214, 130]), T.x - r, T.top - 2 - r, r * 2, r * 2);
-    g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1; g.fillStyle = '#fff2cc'; g.beginPath(); for (let i = 0; i < 10; i++) { const a = i / 10 * TAU - Math.PI / 2, q = i % 2 ? 6 : 15; g.lineTo(T.x + Math.cos(a) * q, T.top - 2 + Math.sin(a) * q); } g.fill();
+    const r = 46 + (calm.matches ? 0 : Math.sin(t / 900) * 4); g.globalAlpha = .95; g.drawImage(lamp([255, 214, 130]), T.x - r, T.top - T.h * .035 - r, r * 2, r * 2);
+    // a folded gold star: each point has a bright side and a shaded side
+    g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1; const sy = T.top - T.h * .035, pt = i => { const a = i / 10 * TAU - Math.PI / 2, q = i % 2 ? 7.5 : 19; return [T.x + Math.cos(a) * q, sy + Math.sin(a) * q]; };
+    for (let i = 0; i < 10; i++) { g.fillStyle = i % 2 ? '#c98a2e' : '#ffe9ad'; g.beginPath(); g.moveTo(T.x, sy); g.lineTo(...pt(i)); g.lineTo(...pt(i + 1)); g.fill(); }
   }
   function tick(t) { raf = 0; if (!on || document.hidden || (out && !moving)) return; if (t - last > 32) { last = t; shine(t); } raf = requestAnimationFrame(tick); }
   const kick = () => { if (on && !raf && W) { if (calm.matches) shine(0); else raf = requestAnimationFrame(tick); } };
@@ -86,7 +73,7 @@ const Tree = (() => {
     box.replaceChildren(...items.map((it, i) => {
       const li = document.createElement('li'), b = document.createElement('button'), p = place(it.spot), e = make(it, arts[i]);
       b.type = 'button'; b.setAttribute('aria-label', it.name + (it.when ? ', ' + it.when : '')); b.className = 'orn'; b.style.cssText = `left:${p.x}px;top:${p.y}px;width:${T.small}px;height:${T.small}px`;
-      e.style.width = e.style.height = T.big + 'px'; e.style.transform = pose(it, T.small / 2, T.small / 2, T.small, (it.spot * 37 % 9) - 4); b.append(e); b.onclick = () => focus(it); it.el = b; li.append(b); return li;
+      e.style.width = e.style.height = T.big + 'px'; e.style.transform = pose(it, T.small / 2, T.small / 2, T.small, (it.spot * 37 % 9) - 4); b.append(e); b.onclick = () => it.reel && api.tap ? api.tap(it) : focus(it); it.el = b; li.append(b); return li;
     }));
     if (out) { const now = items.find(i => i.id === out.id); if (now) { now.el.classList.add('away'); out = now; } }
   }
@@ -110,8 +97,8 @@ const Tree = (() => {
     h.remove(); it.el.classList.remove('away'); if (!calm.matches) { ripple = { x: p.x, y: p.y, t: performance.now() }; it.el.classList.remove('home'); void it.el.offsetWidth; it.el.classList.add('home'); } kick();
   }
   function words(it) {
-    $('trip').textContent = it.name; $('when').textContent = it.when || ''; $('openAlbum').dataset.id = it.id; $('playReel').hidden = !it.reel; $('openAlbum').className = it.reel ? 'second' : 'glass main'; $('openAlbum').textContent = it.reel ? 'See the photos' : 'Open the photos'; $('addOrn').hidden = !(it.tag && Store.canSave); if (it.tag) $('when').textContent = (it.when ? it.when + '. ' : '') + 'Waiting for its ornament'; $('says').classList.remove('on'); void $('says').offsetWidth; $('says').classList.add('on');
-    $('prev').hidden = $('next').hidden = items.length < 2;
+    $('trip').textContent = it.name; $('when').textContent = it.when || ''; $('openAlbum').dataset.id = it.id; $('playReel').hidden = !it.reel; $('openAlbum').className = it.reel ? 'second' : 'glass main'; $('openAlbum').textContent = it.reel ? 'See the photos' : 'Open the photos'; $('says').classList.remove('on'); void $('says').offsetWidth; $('says').classList.add('on');
+    $('prev').hidden = $('next').hidden = items.length < 2; Room.hold(it);
   }
   // One move at a time; taps during a move wait their turn, and only the latest counts.
   let want = 0; const queue = f => { const me = ++want; return busy = busy.then(() => me === want ? f() : null); };
@@ -120,7 +107,7 @@ const Tree = (() => {
     if (out) { $('says').classList.remove('on'); const back = hang(out); await new Promise(r => setTimeout(r, calm.matches ? 0 : 430)); await Promise.all([back, lift(it)]); }
     else await lift(it);
   });
-  const rest = () => { $('home').classList.remove('focused'); $('says').classList.remove('on'); };
+  const rest = () => { Room.hold(null); $('home').classList.remove('focused'); $('says').classList.remove('on'); };
   const close = () => queue(async () => { if (!out) return; const it = out; rest(); await hang(it); if (!out) { stage.hidden = true; Lights.tint(null); it.el.focus({ preventScroll: true }); } });
   const step = d => { if (!out) return; const L = [...items].sort((a, b) => a.spot - b.spot), i = L.findIndex(x => x.id === out.id); focus(L[(i + d + L.length) % L.length]); };
   // Arrive already holding an ornament (from the scanner, an album, or just made), then hang it where it belongs.
@@ -129,6 +116,10 @@ const Tree = (() => {
     out = it; it.el.classList.add('away'); if (!it.hero) it.hero = hero(it); it.hero.style.transform = pose(it, ...center(), T.big, 0); stage.hidden = false; lens(it, true); $('home').classList.add('focused'); words(it); Lights.tint(it.canvas || it.thumb);
     await new Promise(r => setTimeout(r, calm.matches ? 0 : 750)); rest(); await hang(it); if (!out) { stage.hidden = true; Lights.tint(null); }
   });
+  // Arrive holding an ornament and keep holding it (after a reel). Says where on the screen it sits.
+  const hold = it => queue(async () => { out = it; it.el.classList.add('away'); it.hero = hero(it); it.hero.style.transform = pose(it, ...center(), T.big, 0); stage.hidden = false; lens(it, true); $('home').classList.add('focused'); words(it); Lights.tint(it.canvas || it.thumb); return seat(it); });
+  const seat = it => { const r = stage.getBoundingClientRect(), [x, y] = center(); return { x: r.left + x, y: r.top + y, w: T.big * scaleOf(it, T.big), cx: it.cx ?? .5, cy: it.cy ?? .5 }; };
+  const sway = it => { if (out === it && it.hero) it.hero.classList.add('sway'); };
   function reset() { want++; if (out) { if (out.hero) out.hero.remove(); out.hero = null; if (out.el) out.el.classList.remove('away'); out = null; } $('heroes').replaceChildren(); rest(); stage.hidden = true; wrap.classList.remove('near'); }
 
   let sx = 0, sy = 0, st = 0;
@@ -141,5 +132,6 @@ const Tree = (() => {
   document.addEventListener('keydown', e => { if (!out || $('home').hidden) return; if (e.key === 'Escape') close(); if (e.key === 'ArrowRight') step(1); if (e.key === 'ArrowLeft') step(-1); });
   let rz = 0; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { if ($('home').hidden || (W === wrap.clientWidth && Math.abs(H - wrap.clientHeight) < 2)) return; reset(); set(items); }, 200); });
   document.addEventListener('visibilitychange', kick);
-  return { set, focus, close, land, reset, freeSpot, play(v) { on = v; kick(); }, find: id => items.find(i => i.id === id), get out() { return out; }, get drawn() { return busy; } };
+  const api = { set, focus, close, land, hold, sway, reset, freeSpot, play(v) { on = v; Room.play(v); kick(); }, find: id => items.find(i => i.id === id), get out() { return out; }, get drawn() { return busy; } };
+  return api;
 })();

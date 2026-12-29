@@ -41,10 +41,23 @@ body.clear::after{--r:130vmax;visibility:hidden}
 .orn.away .art{opacity:0}
 .orn::after{content:"";position:absolute;left:50%;top:50%;width:26px;height:26px;translate:-50% -50%;border-radius:50%;background:radial-gradient(#ffe9bd,rgba(255,190,92,.35) 40%,rgba(255,190,92,0) 70%);opacity:0;transition:opacity .4s}
 .orn.away::after{opacity:1}
+#room,#room .pic,#room .pic>*{position:absolute;inset:0;width:100%;height:100%}
+#room{opacity:.82}
+#room::after{content:"";position:absolute;inset:0;background:linear-gradient(rgba(7,20,15,.74),rgba(7,20,15,.16) 24%,rgba(7,20,15,.12) 50%,rgba(7,20,15,.9) 96%);transition:background-color .7s}
+.focused #room::after{background-color:rgba(7,20,15,.5)}
+#room .pic{opacity:0;overflow:hidden;transition:opacity 1.9s}
+#room .pic.on{opacity:1}
+#room .pic>*{object-fit:cover}
+#room .pic img{opacity:0;transition:opacity 2.4s 1s}
+#room .pic.on img{opacity:1}
+#from{position:absolute;left:24px;right:24px;top:calc(22px + env(safe-area-inset-top) + clamp(32px,9.4vw,46px));text-align:center;font-weight:600;font-size:16px;color:var(--snow);text-shadow:0 1px 10px var(--night),0 0 22px var(--night);opacity:0;transition:opacity .7s;pointer-events:none}
+#from.on{opacity:1}
+.orn .art{transition:filter 1.4s}
+.orn.lit .art{filter:brightness(1.18) drop-shadow(0 0 10px rgba(255,206,120,.95))}
 #notice{position:absolute;left:24px;right:24px;bottom:calc(136px + env(safe-area-inset-bottom));text-align:center;font:400 24px/1.2 Gloock,Georgia,serif;text-shadow:0 2px 12px var(--night),0 0 30px var(--night)}
 .foot{position:absolute;left:0;right:0;bottom:calc(6px + env(safe-area-inset-bottom));max-width:460px;margin:auto;padding:0 22px;text-align:center}
 #home h1,.foot,#notice{transition:opacity .4s}
-.focused h1,.focused .foot,.focused #notice{opacity:0;pointer-events:none}
+.focused h1,.focused #from,.focused .foot,.focused #notice{opacity:0;pointer-events:none}
 .focused .foot button{visibility:hidden}
 /* An ornament in hand */
 #focus{position:absolute;inset:env(safe-area-inset-top) 0 env(safe-area-inset-bottom);max-width:720px;margin:auto;touch-action:none;z-index:2}
@@ -140,6 +153,11 @@ ol{padding-left:22px}ol li{margin:6px 0}
 #focus:has(#addOrn:not([hidden]),#playReel:not([hidden])) :is(#prev,#next){bottom:216px}
 #focus:has(#addOrn:not([hidden])):has(#playReel:not([hidden])) :is(#prev,#next){bottom:280px}
 /* The reel */
+#fold{position:fixed;inset:0;width:100%;height:100%;z-index:6;pointer-events:none}
+#home.auto #says,#home.auto #prev,#home.auto #next{opacity:0!important;visibility:hidden}
+#home.held{animation:rise .9s both}
+#home.held #grove{transition:none}
+#home.held #says{transition-delay:1.7s}
 #reel{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;opacity:0;visibility:hidden;transition:opacity .9s,visibility 0s .9s}
 #reel.on{opacity:1;visibility:visible;transition:opacity .9s}
 .bare :is(#video,#frost,#ring){display:none}
@@ -153,3 +171,8 @@ ol{padding-left:22px}ol li{margin:6px 0}
 #reelEnd>div{position:absolute;left:22px;right:22px;bottom:calc(20px + env(safe-area-inset-bottom));max-width:430px;margin:auto}
 #openAlbum.second{background:rgba(7,20,15,.45)}
 @keyframes rise{from{opacity:0}}
+@media (prefers-reduced-motion:no-preference){
+#room .pic.in{animation:closer 13s linear both}
+#room .pic.out{animation:closer 13s linear reverse both}
+@keyframes closer{from{scale:1.02}to{scale:1.13}}
+}

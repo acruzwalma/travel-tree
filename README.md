@@ -1,8 +1,8 @@
-# We Were Here
+# Travel Tree
 
 Point your phone at a Christmas ornament and it opens the photo album from that trip.
 
-- `index.html`, `style.css`, `app.js`: screens and flow. `tree.js`: the home page tree, where each ornament keeps its own branch. `lights.js`: the blurred lights behind it. `show.js`: the string of lights, garland and handoff to the album.
+- `index.html`, `style.css`, `app.js`: screens and flow. `tree.js`: the home page tree, where each ornament keeps its own branch. `lights.js`: the blurred lights behind it. `room.js`: favorite photos drifting into focus behind the tree. `art/fir.webp`: the fir, made by `tools/grow.py`. `show.js`: the string of lights, garland and handoff to the album.
 - `outline.js`, `outline-worker.js`: tracing the ornament's shape.
 - `vision.js`: recognition, done on the phone. `store.js`: saving.
 - `model/features.onnx`: MobileNetV2 (ONNX Model Zoo, Apache 2.0) with its classifier removed. `model/outline.onnx`: U²-Netp (Apache 2.0). `vendor/`: ONNX Runtime Web (MIT), qrcode-generator (MIT). `fonts/`: Gloock and Figtree (SIL OFL).
