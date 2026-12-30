@@ -198,20 +198,32 @@ const ROUND = Array.from({ length: 34 }, (_, i) => { const t = i / 34 * Math.PI 
    so the tap on Scan or Play starts a silent blink on this same player. */
 const film = $('reel');
 function unlock() { if (!items.some(i => i.reel)) return; film.muted = false; film.src = 'hush.mp4'; film.play().catch(() => {}); }
-const reelOf = it => it.film ||= (it.got = 0, Store.loadReel(it.reel, p => { it.got = p; }).catch(e => { it.film = null; throw e; }));
+const wholeReel = it => (it.got = 0, Store.loadReel(it.reel, p => { it.got = p; }));
+const reelOf = it => it.film ||= (it.got = 0, Store.startReel(it.reel, p => { it.got = p; }).then(u => u || wholeReel(it)).catch(e => { it.film = null; throw e; }));
+// While the tree is on screen, bring in the opening of each reel so a tap plays right away.
+async function warmReels() {
+  const list = items.filter(i => i.reel); if (state !== 'ready' || (navigator.connection && navigator.connection.saveData)) return;
+  await Store.tidyReels(list.map(i => i.reel)); for (const it of list) await Store.startReel(it.reel);
+}
 function playReel(it, { art, shape, box, pics, me, lifted }) {
-  const stage = $('scan'), end = $('reelEnd'), url = safeUrl(it.url); let src = null, framed = false, failed = null, over = false;
+  const stage = $('scan'), end = $('reelEnd'), url = safeUrl(it.url); let src = null, framed = false, failed = null, over = false, from = 0, whole = false;
   heldId = it.id; Fold.fresh(); end.hidden = true; $('reelBar').hidden = true; film.classList.remove('on');
   $('notThis').hidden = !!lifted; $('notThis').onclick = e => { e.stopPropagation(); quiet(); look(); };
   const photos = () => { quiet(); remember(it.id); if (!url) return; location.assign(url); setTimeout(() => { if (me === run && inHand() === it.id && !stage.hidden) goHome(it.id); }, 2500); };
   const roll = async () => {
     if (me !== run || !src || !framed || over) return;
-    film.src = src; film.muted = false; film.currentTime = 0;
-    try { await film.play(); } catch { film.muted = true; try { await film.play(); } catch (e) { return stuck(e); } }
-    if (me !== run) return; Show.roll(true); film.classList.add('on'); $('found').hidden = $('notThis').hidden = true; $('reelBar').hidden = false; $('sound').hidden = !film.muted;
+    const mine = src; film.src = src; film.muted = false; film.currentTime = from;
+    // Started early but nothing came through? Get all of it first, the slower way.
+    if (!whole && !src.startsWith('blob:')) setTimeout(() => { if (film.src === mine && !film.readyState) getWhole(); }, 8000);
+    try { await film.play(); } catch { if (src !== mine) return; film.muted = true; try { await film.play(); } catch (e) { return src === mine && stuck(e); } }
+    if (me !== run || src !== mine) return; Show.roll(true); film.classList.add('on'); $('found').hidden = $('notThis').hidden = true; $('torch').hidden = true; $('reelBar').hidden = false; $('sound').hidden = !film.muted;
   };
   const finale = () => { if (me !== run || over) return; over = true; film.pause(); if (!failed) return foldHome(it); film.classList.remove('on'); $('reelBar').hidden = true; Show.finale(); $('endName').textContent = it.name; $('endSays').textContent = failed || it.when || ''; $('seePhotos').hidden = !url; end.hidden = false; $('found').hidden = $('notThis').hidden = true; };
-  const stuck = e => { failed = (e && e.message) || 'The reel couldn’t play here.'; if (framed) finale(); };
+  const getWhole = async () => {
+    if (whole || over || me !== run) return; whole = true; from = film.currentTime || 0; src = null; film.pause(); film.classList.remove('on'); Show.roll(false);
+    try { const u = await (it.film = wholeReel(it)); src = u; roll(); } catch (e) { it.film = null; stuck(e); }
+  };
+  const stuck = e => { if (me !== run) return; if (src && !src.startsWith('blob:') && !whole) return void getWhole(); failed = (e && e.message) || 'The reel couldn’t play here.'; if (framed) finale(); };
   reelOf(it).then(u => { src = u; roll(); }, stuck);
   film.ontimeupdate = () => { if (film.src === src && film.duration - film.currentTime < 3) Fold.sample(film); };
   film.onended = () => { if (film.src === src) finale(); }; film.onerror = () => { if (film.src === src) stuck(new Error('This phone can’t play that video.')); };
@@ -517,7 +529,7 @@ async function refresh() {
   await refresh(); const back = inHand(); if (back) goHome(back); else drawHome(); document.body.classList.add('clear'); // the fog on the glass lifts
   try { await Vision.init(); ready = true; Outline.start(); }
   catch { state = items.length ? state : 'error'; window.loadError = 'The scanner could not load. You can still tap an ornament.'; }
-  scanLabel(); if (!ready) drawHome();
+  scanLabel(); if (!ready) drawHome(); warmReels();
   if (!$('owner').hidden) drawOwner();
   // Copying a link means leaving Safari, which may reload this page: pick up where they left off.
   const d = draft.load(); if (hasDraft(d) && Store.canSave && state !== 'locked') openEdit(items.find(i => i.id === d.id) || null, d);

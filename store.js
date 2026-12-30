@@ -138,13 +138,37 @@ const Store = (() => {
     }));
     return URL.createObjectURL(new Blob(parts, { type: r.type === 'video/webm' ? r.type : 'video/mp4' }));
   }
+  /* Starting a reel early: sw.js hands the player one stretch at a time. It needs the first piece, plus the last one
+     for the exact length (and because phones often keep a video's index at the end). Null means use loadReel. */
+  const worker = !navigator.serviceWorker ? Promise.resolve(false) : navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.controller || new Promise(ok => navigator.serviceWorker.addEventListener('controllerchange', ok, { once: true }))).then(() => true, () => false);
+  const note = (id, m) => new Promise((ok, no) => {
+    const q = indexedDB.open('travel-tree', 1); q.onupgradeneeded = () => q.result.createObjectStore('reels'); q.onerror = () => no(q.error);
+    q.onsuccess = () => { const db = q.result, t = db.transaction('reels', 'readwrite'); t.objectStore('reels').put(m, id); t.oncomplete = () => { db.close(); ok(); }; t.onerror = t.onabort = () => { db.close(); no(t.error); }; };
+  });
+  const starts = {};
+  function startReel(r, tell) {
+    if (!okReel(r) || !self.caches || !self.indexedDB) return Promise.resolve(null);
+    return starts[r.id] ||= (async () => {
+      if (!await Promise.race([worker, new Promise(f => setTimeout(f, 4000, false))])) return null;
+      const end = partName(r, r.parts - 1), box = await caches.open('reels'); let res = await box.match(end);
+      if (!res) { res = await fetch(end); if (!res.ok) return null; await box.put(end, res.clone()); }
+      const size = (r.parts - 1) * PART + (await res.arrayBuffer()).byteLength - 28; tell && tell(.4);
+      const k = await crypto.subtle.importKey('raw', unb64(fromUrl(key)), 'AES-GCM', false, ['decrypt']);
+      await note(r.id, { key: k, parts: r.parts, size, type: r.type === 'video/webm' ? r.type : 'video/mp4' });
+      const url = new URL('reel/' + r.id + '.mp4', location.origin + location.pathname).href, hi = await fetch(url, { headers: { Range: 'bytes=0-1' } });
+      if (hi.status !== 206 || (await hi.arrayBuffer()).byteLength !== 2) return null; tell && tell(1); return url;
+    })().catch(() => null).then(u => { if (!u) delete starts[r.id]; return u; });
+  }
+  async function tidyReels(list) { // reels that were replaced or removed should not keep taking up space
+    try { const box = await caches.open('reels'); for (const q of await box.keys()) if (!list.some(r => r && q.url.includes('/' + r.id + '-'))) await box.delete(q); } catch {}
+  }
   async function dropReel(r) {
     if (!okReel(r) || !onGitHub) return;
     try { const l = await (await gh('/contents/data')).json(); for (let i = 0; i < r.parts; i++) { const f = l.find(x => x.path === partName(r, i)); if (f) await gh('/contents/' + f.path, { method: 'DELETE', body: JSON.stringify({ message: 'Remove reel', sha: f.sha }) }); } } catch {}
   }
   function makeKey() { if (!key) { key = toUrl(b64(crypto.getRandomValues(new Uint8Array(16)))); ls.set('key', key); pin(); } }
   return {
-    onGitHub, repo, load, update, loadPics, dropPics, loadReel, dropReel,
+    onGitHub, repo, load, update, loadPics, dropPics, loadReel, startReel, tidyReels, dropReel,
     async saveReel(f, s, tell) { makeKey(); return saveReel(f, s, tell); },
     async savePics(p) { makeKey(); return savePics(p); },
     get linkSeen() { return !!ls.get('linkSeen'); }, set linkSeen(v) { ls.set('linkSeen', v ? '1' : null); },
