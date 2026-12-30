@@ -241,10 +241,10 @@ function playReel(it, { art, shape, box, pics, me, lifted }) {
 // The reel is over: its last picture shrinks into the ornament, and the ornament is in hand with both choices.
 async function foldHome(it) {
   Fold.sample(film); const im = Fold.still, fold = im && !Show.calm ? Fold.cover(im) : null;
-  remember(null); Tree.reset(); show('home', true); $('home').classList.add('held'); const me = ++run, mine = () => !$('home').hidden && me === run;
-  await drawHome(); const now = Tree.find(it.id); if (!now || !mine()) { Fold.drop(); return $('home').classList.remove('held'); }
-  const seat = await Tree.hold(now); if (fold && seat && mine()) await fold(seat, now.loop || ROUND); else Fold.drop();
-  $('home').classList.remove('held'); Tree.sway(now);
+  remember(null); Tree.reset(); show('home', true); $('home').classList.add('held'); Room.play(false); Lights.rest(true); const me = ++run, mine = () => !$('home').hidden && me === run; // photos wait until it has landed
+  await drawHome(); const now = Tree.find(it.id); if (!now || !mine()) { Fold.drop(); Room.play(!$('home').hidden); Lights.rest(false); return $('home').classList.remove('held'); }
+  const seat = await Tree.hold(now); await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); /* let the room draw behind the last picture first */ if (fold && seat && mine()) await fold(seat, now.loop || ROUND); else Fold.drop();
+  $('home').classList.remove('held'); Tree.sway(now); Room.play(!$('home').hidden); Lights.rest(false);
 }
 function quiet() { film.pause(); film.onended = film.onerror = film.ontimeupdate = null; film.classList.remove('on'); film.removeAttribute('src'); film.load(); $('reelEnd').hidden = $('reelBar').hidden = $('paused').hidden = true; }
 // Playing a reel straight from the tree: same stage, no camera.

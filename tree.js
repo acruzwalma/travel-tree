@@ -2,7 +2,7 @@
 const Tree = (() => {
   const $ = i => document.getElementById(i), calm = matchMedia('(prefers-reduced-motion: reduce)'), TAU = Math.PI * 2;
   const wrap = $('grove'), fir = $('fir'), tw = $('twinkle'), box = $('tree'), stage = $('focus');
-  let W = 0, H = 0, T, items = [], out = null, busy = Promise.resolve(), raf = 0, last = 0, lamps = [], ripple = null, moving = 0, on = true;
+  let W = 0, H = 0, T, items = [], out = null, busy = Promise.resolve(), raf = 0, last = 0, lamps = [], ripple = null, moving = 0, on = true, built = null;
 
   // Fixed places on the tree, in tree units, so they are the same on every phone and never shuffle.
   // The order spreads the first few trips across the whole tree.
@@ -68,13 +68,15 @@ const Tree = (() => {
   let round = 0;
   async function set(list) {
     const me = ++round; items = list; items.forEach((it, i) => { if (!Number.isInteger(it.spot)) it.spot = i; });
-    if (!layout()) return; paint(); kick();
+    if (!layout()) return; const same = built && built.list === list && built.W === W && built.H === H && box.children.length === list.length; if (same) return kick(); // nothing changed: keep the tree as it is
+    built = null; paint(); kick();
     const arts = await Promise.all(items.map(it => artOf(it).catch(() => 'icon-512.png'))); if (me !== round) return;
     box.replaceChildren(...items.map((it, i) => {
       const li = document.createElement('li'), b = document.createElement('button'), p = place(it.spot), e = make(it, arts[i]);
       b.type = 'button'; b.setAttribute('aria-label', it.name + (it.when ? ', ' + it.when : '')); b.className = 'orn'; b.style.cssText = `left:${p.x}px;top:${p.y}px;width:${T.small}px;height:${T.small}px`;
       e.style.width = e.style.height = T.big + 'px'; e.style.transform = pose(it, T.small / 2, T.small / 2, T.small, (it.spot * 37 % 9) - 4); b.append(e); b.onclick = () => it.reel && api.tap ? api.tap(it) : focus(it); it.el = b; li.append(b); return li;
     }));
+    built = { list, W, H };
     if (out) { const now = items.find(i => i.id === out.id); if (now) { now.el.classList.add('away'); out = now; } }
   }
 
@@ -85,6 +87,19 @@ const Tree = (() => {
     const p = place(it.spot); wrap.style.transformOrigin = `${p.x}px ${p.y}px`; wrap.classList.toggle('near', inward);
   }
   function hero(it) { stage.querySelectorAll('.art').forEach(e => e.dataset.id === it.id && e.remove()); const e = make(it, it.src); e.dataset.id = it.id; e.style.width = e.style.height = T.big + 'px'; $('heroes').append(e); return e; }
+  // While an ornament is held after a reel, the tree behind it is one small still picture stretched large:
+  // it looks just as blurred, and the phone has nothing to blur again on every frame.
+  const haze = document.createElement('canvas'); haze.id = 'haze'; haze.hidden = true; haze.setAttribute('aria-hidden', 'true'); wrap.after(haze);
+  function soften(it) {
+    const p = place(it.spot), z = 1.55, k = 1 / 7, w = haze.width = Math.ceil(W * k), h = haze.height = Math.ceil(H * k), g = haze.getContext('2d'); shine(performance.now());
+    g.setTransform(k * z, 0, 0, k * z, p.x * (1 - z) * k, p.y * (1 - z) * k); g.imageSmoothingQuality = 'high'; g.filter = 'none';
+    g.drawImage(fir, 0, 0, W, H); g.drawImage(tw, 0, 0, W, H);
+    for (const o of items) if (o !== it && o.canvas) { const q = place(o.spot), s = T.big * scaleOf(o, T.small); g.drawImage(o.canvas, q.x - (o.cx ?? .5) * s, q.y - (o.cy ?? .5) * s, s, s); }
+    const c = document.createElement('canvas'); c.width = Math.ceil(w / 2); c.height = Math.ceil(h / 2); const b = c.getContext('2d'); b.imageSmoothingQuality = 'high'; b.drawImage(haze, 0, 0, c.width, c.height);
+    g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, w, h); g.drawImage(c, 0, 0, w, h); g.globalCompositeOperation = 'source-atop'; g.fillStyle = 'rgba(0,0,0,.38)'; g.fillRect(0, 0, w, h); g.globalCompositeOperation = 'source-over';
+    haze.hidden = false; wrap.classList.add('soft');
+  }
+  function sharpen() { if (haze.hidden) return; haze.hidden = true; wrap.classList.remove('soft'); void wrap.offsetWidth; }
   async function lift(it) {
     const p = place(it.spot), [x, y] = center(), turn = (it.spot * 37 % 9) - 4; out = it; it.el.classList.add('away'); it.hero = hero(it); lens(it, true);
     $('home').classList.add('focused'); stage.hidden = false; words(it); Lights.tint(it.canvas || it.thumb);
@@ -92,6 +107,7 @@ const Tree = (() => {
     if (out === it) it.hero.classList.add('sway');
   }
   async function hang(it) {
+    sharpen();
     if (!it.hero) it.hero = hero(it); const p = place(it.spot), [x, y] = center(), turn = (it.spot * 37 % 9) - 4, h = it.hero; it.hero = null; if (out === it) out = null; h.classList.remove('sway'); lens(it, false);
     await run(h, [{ transform: pose(it, x, y, T.big, 0) }, { transform: pose(it, (x + p.x * 2) / 3, (y + p.y * 2) / 3 + 22, T.small * 1.5, turn * 3), offset: .62 }, { transform: pose(it, p.x, p.y, T.small, turn) }], 720, 'cubic-bezier(.5,0,.25,1)');
     h.remove(); it.el.classList.remove('away'); if (!calm.matches) { ripple = { x: p.x, y: p.y, t: performance.now() }; it.el.classList.remove('home'); void it.el.offsetWidth; it.el.classList.add('home'); } kick();
@@ -117,10 +133,10 @@ const Tree = (() => {
     await new Promise(r => setTimeout(r, calm.matches ? 0 : 750)); rest(); await hang(it); if (!out) { stage.hidden = true; Lights.tint(null); }
   });
   // Arrive holding an ornament and keep holding it (after a reel). Says where on the screen it sits.
-  const hold = it => queue(async () => { out = it; it.el.classList.add('away'); it.hero = hero(it); it.hero.style.transform = pose(it, ...center(), T.big, 0); stage.hidden = false; lens(it, true); $('home').classList.add('focused'); words(it); Lights.tint(it.canvas || it.thumb); return seat(it); });
+  const hold = it => queue(async () => { out = it; it.el.classList.add('away'); it.hero = hero(it); it.hero.style.transform = pose(it, ...center(), T.big, 0); stage.hidden = false; lens(it, true); soften(it); $('home').classList.add('focused'); words(it); Lights.tint(it.canvas || it.thumb); return seat(it); });
   const seat = it => { const r = stage.getBoundingClientRect(), [x, y] = center(); return { x: r.left + x, y: r.top + y, w: T.big * scaleOf(it, T.big), cx: it.cx ?? .5, cy: it.cy ?? .5 }; };
   const sway = it => { if (out === it && it.hero) it.hero.classList.add('sway'); };
-  function reset() { want++; if (out) { if (out.hero) out.hero.remove(); out.hero = null; if (out.el) out.el.classList.remove('away'); out = null; } $('heroes').replaceChildren(); rest(); stage.hidden = true; wrap.classList.remove('near'); }
+  function reset() { want++; sharpen(); if (out) { if (out.hero) out.hero.remove(); out.hero = null; if (out.el) out.el.classList.remove('away'); out = null; } $('heroes').replaceChildren(); rest(); stage.hidden = true; wrap.classList.remove('near'); }
 
   let sx = 0, sy = 0, st = 0;
   stage.addEventListener('pointerdown', e => { sx = e.clientX; sy = e.clientY; st = performance.now(); });

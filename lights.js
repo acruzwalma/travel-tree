@@ -3,7 +3,7 @@ const Lights = (() => {
   const cv = document.getElementById('lights'), cx = cv.getContext('2d');
   const still = matchMedia('(prefers-reduced-motion: reduce)');
   const HOME = [[255, 190, 92], [255, 122, 74], [255, 220, 160], [120, 214, 160], [214, 60, 58]];
-  let W, H, dots = [], sprites = [], colors = HOME.map(c => [...c]), goal = HOME, on = true, last = 0, raf = 0, ticket = 0, stale = 0, dive = 0;
+  let W, H, dots = [], sprites = [], colors = HOME.map(c => [...c]), goal = HOME, on = true, last = 0, raf = 0, ticket = 0, stale = 0, dive = 0, rest = false;
 
   function sprite([r, g, b], i) {
     const s = sprites[i] ||= Object.assign(document.createElement('canvas'), { width: 128, height: 128 }), c = s.getContext('2d');
@@ -47,11 +47,11 @@ const Lights = (() => {
     return moved;
   }
   function frame(t) {
-    raf = 0; if (!on || document.hidden) return;
+    raf = 0; if (!on || rest || document.hidden) return;
     if (t - last > 32) { last = t; mix(.07); draw(t); }
     raf = requestAnimationFrame(frame);
   }
-  const kick = () => { if (!raf && on && !still.matches) raf = requestAnimationFrame(frame); };
+  const kick = () => { if (!raf && on && !rest && !still.matches) raf = requestAnimationFrame(frame); };
   function palette(img) {
     const c = document.createElement('canvas'); c.width = c.height = 24;
     const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(img, 0, 0, 24, 24);
@@ -80,6 +80,7 @@ const Lights = (() => {
   return {
     start() { colors.forEach(sprite); size(); kick(); addEventListener('resize', () => { clearTimeout(stale); stale = setTimeout(size, 150); }); document.addEventListener('visibilitychange', kick); },
     dive() { if (!still.matches) dive = performance.now(); },
-    play(v) { on = v; dive = 0; cv.hidden = !v; kick(); }, tint
+    rest(v) { rest = v; kick(); }, // hold still while something bigger moves
+    play(v) { on = v; rest = false; dive = 0; cv.hidden = !v; kick(); }, tint
   };
 })();
